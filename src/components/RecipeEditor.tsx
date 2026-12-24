@@ -8,22 +8,37 @@ import {
   HelpCircle,
   Package,
   Save,
+  Thermometer,
   Trash2,
   UtensilsCrossed,
   X,
 } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useTemperatureUnit } from '../hooks/useTemperatureUnit';
 import {
   calculateRecipeNutrition,
   formatNumberDisplay,
   getIngredientDisplayName,
+  parseNullableNumber,
 } from '../lib/nutrition';
 import { supabase } from '../lib/supabase';
+import {
+  celsiusToFahrenheit,
+  fahrenheitToCelsius,
+  formatConversionSummary,
+  formatTemperatureInputString,
+  isMissingTempColumnError,
+  isValidTemperature,
+  parseTemperatureInput,
+  roundCanonicalCelsius,
+  type TemperatureUnit,
+} from '../lib/temperature';
 import type {
   CustomIngredient,
   Recipe,
   RecipeEditorItem,
   RecipeIngredientRow,
+  RecipeInsert,
   UnifiedIngredient,
 } from '../types/database';
 import { CustomIngredientModal } from './CustomIngredientModal';
@@ -57,6 +72,9 @@ export function RecipeEditor({
   onCustomIngredientCreated,
 }: RecipeEditorProps) {
   const { language, t } = useLanguage();
+  const { unit: preferredTempUnit } = useTemperatureUnit();
+
+  const initialTempC = parseNullableNumber(recipe?.temp_horno_c);
 
   const [nombre, setNombre] = useState(recipe?.nombre ?? '');
   const [descripcion, setDescripcion] = useState(recipe?.descripcion ?? '');
@@ -65,6 +83,13 @@ export function RecipeEditor({
       ? String(recipe.peso_horneado_final_g)
       : ''
   );
+  const [tempInputUnit, setTempInputUnit] = useState<TemperatureUnit>(preferredTempUnit);
+  const [tempInput, setTempInput] = useState<string>(() => {
+    if (initialTempC === null) return '';
+    return preferredTempUnit === 'C'
+      ? String(initialTempC)
+      : formatTemperatureInputString(celsiusToFahrenheit(initialTempC));
+  });
   const [nombrePorcion, setNombrePorcion] = useState(
     recipe?.nombre_porcion || (language === 'es' ? '1 porción' : '1 serving')
   );
@@ -77,6 +102,7 @@ export function RecipeEditor({
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoNotice, setInfoNotice] = useState<string | null>(null);
+  const [migrationNotice, setMigrationNotice] = useState<string | null>(null);
   const [savedBanner, setSavedBanner] = useState(false);
 
   // Mobile floating "View Label" drawer state
@@ -171,6 +197,54 @@ export function RecipeEditor({
     return Number.isFinite(val) ? val : 0;
   }, [servingWeightInput]);
 
+  // Parse and validate optional baking temperature; convert to canonical Celsius
+  const tempState = useMemo(() => {
+    const parsed = parseTemperatureInput(tempInput);
+    if (parsed.isEmpty) {
+      return {
+        isEmpty: true,
+        isValid: true,
+        canonicalC: null as number | null,
+        summary: null as string | null,
+      };
+    }
+
+    if (parsed.value === null || !isValidTemperature(parsed.value, tempInputUnit)) {
+      return {
+        isEmpty: false,
+        isValid: false,
+        canonicalC: null as number | null,
+        summary: null as string | null,
+      };
+    }
+
+    const canonicalC =
+      tempInputUnit === 'C'
+        ? parsed.value
+        : roundCanonicalCelsius(fahrenheitToCelsius(parsed.value));
+
+    return {
+      isEmpty: false,
+      isValid: true,
+      canonicalC,
+      summary: formatConversionSummary(parsed.value, tempInputUnit, language),
+    };
+  }, [tempInput, tempInputUnit, language]);
+
+  function handleSwitchTempInputUnit(nextUnit: TemperatureUnit) {
+    if (nextUnit === tempInputUnit) return;
+
+    const parsed = parseTemperatureInput(tempInput);
+    if (!parsed.isEmpty && parsed.value !== null) {
+      const converted =
+        nextUnit === 'F'
+          ? celsiusToFahrenheit(parsed.value)
+          : fahrenheitToCelsius(parsed.value);
+      setTempInput(formatTemperatureInputString(converted));
+    }
+    setTempInputUnit(nextUnit);
+  }
+
   // Live exact unrounded nutrition calculation
   const nutritionResult = useMemo(
     () =>
@@ -236,6 +310,7 @@ export function RecipeEditor({
     if (!supabase) return;
     setErrorMessage(null);
     setInfoNotice(null);
+    setMigrationNotice(null);
     setSavedBanner(false);
 
     if (!nombre.trim()) {
@@ -256,9 +331,14 @@ export function RecipeEditor({
       return;
     }
 
+    if (!tempState.isValid) {
+      setErrorMessage(t.temperature.rangeValidationError);
+      return;
+    }
+
     setSaving(true);
     try {
-      const recipePayload = {
+      const recipePayload: RecipeInsert = {
         user_id: userId,
         nombre: nombre.trim(),
         descripcion: descripcion.trim() || null,
@@ -267,26 +347,47 @@ export function RecipeEditor({
           parsedBakedWeight !== null && Number.isFinite(parsedBakedWeight) && parsedBakedWeight > 0
             ? parsedBakedWeight
             : null,
+        temp_horno_c: tempState.canonicalC,
         nombre_porcion:
           nombrePorcion.trim() || (language === 'es' ? '1 porción' : '1 serving'),
         peso_porcion_g: parsedServingWeight,
         formato_etiqueta: recipe?.formato_etiqueta ?? 'covenin',
       };
 
-      let savedRecipe: Recipe;
+      const persistRecipeRow = async (payload: RecipeInsert) => {
+        if (recipe?.id) {
+          return supabase!
+            .from('recipes')
+            .update(payload)
+            .eq('id', recipe.id)
+            .eq('user_id', userId)
+            .select('*')
+            .single();
+        }
+        return supabase!.from('recipes').insert(payload).select('*').single();
+      };
+
+      let usedMigrationFallback = false;
+      let { data, error } = await persistRecipeRow(recipePayload);
+
+      // Graceful fallback if temp_horno_c migration has not yet been applied in Supabase
+      if (error && isMissingTempColumnError(error)) {
+        usedMigrationFallback = true;
+        const { temp_horno_c: _omitted, ...fallbackPayload } = recipePayload;
+        const retryRes = await persistRecipeRow(fallbackPayload);
+        data = retryRes.data;
+        error = retryRes.error;
+      }
+
+      if (error) throw error;
+
+      const rawSaved = data as Partial<Recipe>;
+      const savedRecipe: Recipe = {
+        ...(rawSaved as Recipe),
+        temp_horno_c: parseNullableNumber(rawSaved.temp_horno_c),
+      };
 
       if (recipe?.id) {
-        const { data, error } = await supabase
-          .from('recipes')
-          .update(recipePayload)
-          .eq('id', recipe.id)
-          .eq('user_id', userId)
-          .select('*')
-          .single();
-
-        if (error) throw error;
-        savedRecipe = data as Recipe;
-
         // Replace recipe_ingredients rows atomically for this user's recipe
         const { error: deleteErr } = await supabase
           .from('recipe_ingredients')
@@ -295,15 +396,6 @@ export function RecipeEditor({
           .eq('user_id', userId);
 
         if (deleteErr) throw deleteErr;
-      } else {
-        const { data, error } = await supabase
-          .from('recipes')
-          .insert(recipePayload)
-          .select('*')
-          .single();
-
-        if (error) throw error;
-        savedRecipe = data as Recipe;
       }
 
       if (items.length > 0) {
@@ -320,6 +412,10 @@ export function RecipeEditor({
           .insert(rowsToInsert);
 
         if (insertErr) throw insertErr;
+      }
+
+      if (usedMigrationFallback) {
+        setMigrationNotice(t.temperature.migrationPendingNotice);
       }
 
       setSavedBanner(true);
@@ -380,6 +476,16 @@ export function RecipeEditor({
         >
           <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2D6A4F]" />
           <span>{t.editor.savedSuccess}</span>
+        </div>
+      )}
+
+      {migrationNotice && (
+        <div
+          role="alert"
+          className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <span>{migrationNotice}</span>
         </div>
       )}
 
@@ -686,6 +792,99 @@ export function RecipeEditor({
                     {t.editor.servingsYieldSummary}
                   </p>
                 )}
+              </div>
+
+              {/* Optional Baking Temperature (°C or °F input, stored canonically in temp_horno_c) */}
+              <div className="sm:col-span-2 border-t border-[#EDF2EE] pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Thermometer className="h-4 w-4 text-[#2D6A4F]" />
+                    <label
+                      htmlFor="recipe-baking-temp"
+                      className="block text-sm font-medium text-[#1F2933]"
+                    >
+                      {t.temperature.recipeFieldLabel}
+                    </label>
+                    <span title={t.temperature.recipeFieldTooltip} className="text-[#7B8794]">
+                      <HelpCircle className="h-3.5 w-3.5" />
+                    </span>
+                  </div>
+
+                  {/* Inline unit toggle for typing in °C or °F */}
+                  <div
+                    role="group"
+                    aria-label={t.temperature.toggleUnitHint}
+                    className="inline-flex items-center rounded-full border border-[#DCE5DF] bg-[#F7F9F7] p-0.5 text-xs font-semibold"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchTempInputUnit('C')}
+                      aria-pressed={tempInputUnit === 'C'}
+                      className={`rounded-full px-2.5 py-0.5 transition-all cursor-pointer ${
+                        tempInputUnit === 'C'
+                          ? 'bg-[#1B4332] text-white shadow-xs'
+                          : 'text-[#52606D] hover:text-[#1B4332]'
+                      }`}
+                    >
+                      °C
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchTempInputUnit('F')}
+                      aria-pressed={tempInputUnit === 'F'}
+                      className={`rounded-full px-2.5 py-0.5 transition-all cursor-pointer ${
+                        tempInputUnit === 'F'
+                          ? 'bg-[#1B4332] text-white shadow-xs'
+                          : 'text-[#52606D] hover:text-[#1B4332]'
+                      }`}
+                    >
+                      °F
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="relative w-full sm:max-w-[200px]">
+                    <input
+                      id="recipe-baking-temp"
+                      type="number"
+                      step="any"
+                      inputMode="decimal"
+                      value={tempInput}
+                      onChange={(e) => {
+                        setTempInput(e.target.value);
+                        setSavedBanner(false);
+                      }}
+                      placeholder={
+                        tempInputUnit === 'C'
+                          ? t.temperature.recipeFieldPlaceholderC
+                          : t.temperature.recipeFieldPlaceholderF
+                      }
+                      className={`w-full rounded-xl border bg-white py-2.5 pl-3.5 pr-10 font-mono text-sm text-[#1F2933] placeholder:font-sans placeholder:text-[#9AA5B1] focus:outline-none focus:ring-2 ${
+                        !tempState.isValid
+                          ? 'border-red-300 focus:border-red-500 focus:ring-red-200'
+                          : 'border-[#D4DFD8] focus:border-[#2D6A4F] focus:ring-[#2D6A4F]/20'
+                      }`}
+                    />
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#616E7C]">
+                      °{tempInputUnit}
+                    </span>
+                  </div>
+
+                  {!tempState.isValid ? (
+                    <p role="alert" className="text-xs font-medium text-red-600">
+                      {t.temperature.rangeValidationError}
+                    </p>
+                  ) : tempState.summary ? (
+                    <span className="inline-flex w-fit items-center rounded-full bg-[#E9F2ED] px-3 py-1 font-mono text-xs font-semibold text-[#1B4332]">
+                      {tempState.summary}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-[#616E7C]">
+                      {t.temperature.storedInCelsiusHint}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </section>

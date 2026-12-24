@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { LanguageToggle } from './LanguageToggle';
+import { TemperatureConverterPopover } from './TemperatureConverterPopover';
 
 export type ActiveModule = 'recipes' | 'pantry' | 'catalog';
 
@@ -149,10 +150,10 @@ export function AppLayout({
         </div>
       </nav>
 
-      {/* Sidebar footer: language toggle + user account */}
+      {/* Sidebar footer: temperature converter + language toggle + user account */}
       <div className="border-t border-white/10 p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-white/65">Idioma / Language</span>
+        <div className="flex items-center justify-between gap-2">
+          <TemperatureConverterPopover variant="dark" placement="top-left" />
           <LanguageToggle variant="dark" />
         </div>
 
@@ -216,7 +217,10 @@ export function AppLayout({
               </span>
             </div>
           </div>
-          <LanguageToggle variant="light" />
+          <div className="flex items-center gap-2">
+            <TemperatureConverterPopover variant="light" placement="bottom-right" />
+            <LanguageToggle variant="light" />
+          </div>
         </header>
 
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">

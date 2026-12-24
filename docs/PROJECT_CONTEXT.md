@@ -1,0 +1,106 @@
+# Chokoretto Hub — Project Context & Architecture Source of Truth
+
+> **Development Transparency:** Built with AI-assisted development (Antigravity); architected, configured, and audited by Alison Estephany.
+
+This document is the living source of truth for **Chokoretto Hub**: verified production state, non-negotiable nutritional/mathematical domain rules, database and deployment conventions, incremental roadmap blocks, and technical decisions.
+
+---
+
+## 1. Overview & Tech Stack
+
+**Chokoretto Hub** is a modular, mobile-first, bilingual (**ES** default / **EN**) pastry management web application built exclusively around **Venezuela's National Institute of Nutrition (INN) Food Composition Table (TCA)** and private commercial supplier labels.
+
+- **Frontend:** React 19, TypeScript, Vite 6, Tailwind CSS v4, Lucide React
+- **Backend & Database:** Supabase (PostgreSQL, Auth, Row Level Security, Storage in Block C)
+- **Visual System:** Forest Green (`#1B4332`), Sage Green (`#2D6A4F`), Botanical Cream (`#F7F9F7`), White (`#FFFFFF`), Charcoal (`#1F2933`), Inter typography
+
+---
+
+## 2. Verified Phase 1 Live State
+
+### Repository & Deployment
+- **GitHub Repository:** [`https://github.com/Alisoneoz/chokoretto-hub`](https://github.com/Alisoneoz/chokoretto-hub) — Public repository, **MIT License** (`LICENSE` kept untouched), clean initial commit `b91bd12` authored by `Alisoneoz`.
+- **Live Vercel Deployment:** [`https://chokoretto-hub.vercel.app/`](https://chokoretto-hub.vercel.app/)
+  - Auto-deploys from `main`.
+  - Environment variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are stored as **Config** type in Vercel (client-side Vite variables; `src/lib/supabase.ts` also maintains backward compatibility with `VITE_SUPABASE_ANON_KEY`).
+
+### Supabase Database & Operations
+- **Core Tables (all with RLS enabled):**
+  1. `tca_venezuela` — Official Venezuela INN Food Composition Table (values per 100 g edible portion). `SELECT` allowed for authenticated users; client-side writes blocked via RLS and privilege revocation.
+  2. `custom_ingredients` — Private per-user commercial supplier ingredients (`(select auth.uid()) = user_id`).
+  3. `recipes` — User pastry formulations (`(select auth.uid()) = user_id`).
+  4. `recipe_ingredients` — Recipe line items referencing `tca` or `custom` (`(select auth.uid()) = user_id`).
+  5. `brand_profiles` — Per-user bakery branding and `preferred_language` (`(select auth.uid()) = user_id`).
+- **TCA Dataset:** The full **652-row bilingual INN TCA dataset** (including `vitamina_c_mg`) is imported into `tca_venezuela` via CSV in Supabase. `supabase/schema.sql` seeds 15 starter Venezuelan pastry ingredients (`ON CONFLICT (codigo_inn) DO NOTHING`) for fresh setups.
+- **TCA Transcription Corrections:** Manual fixes to OCR/transcription issues in the INN TCA CSV are tracked and applied via `supabase/tca_corrections.sql` rather than client-side writes.
+- **Supabase Free-Tier Operational Reminders:**
+  - Projects pause after **7 days of inactivity** and have **no automatic backups** on the Free tier. Export periodic SQL/CSV snapshots of `recipes`, `custom_ingredients`, and `tca_venezuela` before major schema changes.
+
+### Public Repository Hygiene
+- Because the GitHub repository is **public**, commit only architecture, source code, migrations, documentation, and non-sensitive roadmap notes.
+- **Never commit** `.env`, service keys, raw supplier contracts, private ingredient costs/pricing lists, or client PII.
+
+---
+
+## 3. Non-Negotiable Domain & Nutrition Rules
+
+1. **Single Source of Truth:** Nutrition calculations use **only** `tca_venezuela` (per 100 g edible portion) and private `custom_ingredients`. Do not integrate external nutrition APIs or foreign food databases.
+2. **Exact Unrounded Summation:** Sum exact unrounded nutrient contributions `(cantidad_g / 100) * value_per_100g` across all active ingredients.
+3. **Single-Pass Display Rounding:** Apply rounding **only once** when formatting final displayed values (`src/lib/nutrition.ts`). Never feed rounded per-100 g values into per-serving calculations.
+4. **Strictly Read-Only Outputs:** Final Nutrition Facts figures in the live preview are always locked (read-only). Users only edit ingredients, gram amounts, final baked weight, household serving name, and serving size in grams.
+5. **Baking Yield Adjustment:** When `peso_horneado_final_g` is provided (`> 0`), recalculate all per-100 g and per-serving figures against the real baked weight to account for moisture loss/yield.
+6. **Strict `NULL` Handling:** Optional nutrients (`grasas_saturadas_g`, `grasas_trans_g`, `azucares_anadidos_g`, `colesterol_mg`) must **never** be silently converted to `0`. Missing data must display explicit `N/D` / `N/A` states or partial-coverage warnings naming the affected ingredients.
+7. **Temperature Invariance:** Canonical baking temperature (`temp_horno_c`, stored in Celsius) is a physical oven setting and must **never** be multiplied when scaling a recipe.
+8. **Bilingual Parity & English Codebase:** All code comments, SQL comments, TypeScript types, CSS classes, and developer documentation are written in **English**. All user-facing strings, presets, tooltips, warnings, and errors are bilingual (**ES** default, **EN** supported) via `src/i18n/translations.ts`.
+
+---
+
+## 4. Post-MVP Roadmap (Incremental Blocks)
+
+### Block A — Context Doc, Live URL & Bidirectional Temperature Converter (`°C <-> °F`)
+- **Status:** Implemented locally; SQL migration `supabase/migrations/20261224_add_recipe_temp_c.sql` pending manual execution in the Supabase SQL Editor.
+- **Scope:**
+  - Living `docs/PROJECT_CONTEXT.md` and live Vercel URL added to `README.md`.
+  - Pure bidirectional temperature helpers (`src/lib/temperature.ts`) with validation (`-40` to `350 °C` / `-40` to `662 °F`), fractional hints, and common pastry presets (`150`, `160`, `170`, `175`, `180`, `200`, `220` °C).
+  - Independent `°C | °F` display preference persisted in `localStorage` (`chokoretto_temp_unit`), decoupled from `ES | EN` language selection.
+  - Global navbar popover (`TemperatureConverterPopover`) next to `LanguageToggle` in `AppLayout`.
+  - Optional per-recipe baking temperature input saved canonically to `recipes.temp_horno_c` (empty -> `NULL`), card badge with quick toggle/preview on `RecipesDashboard`, and graceful fallback notice if `temp_horno_c` has not yet been migrated in Supabase.
+
+### Block B — Saved Recipes Vault & Anchor-Ingredient Scaling Calculator *(Next)*
+- Non-destructive preview mode for scaling saved recipes by target weight, multiplier, or **anchor ingredient** (e.g., scale entire batch based on available flour or chocolate).
+- Automatic **Baker's Percentages** display and discrete unit helper tips for eggs, yolks, and egg whites.
+- Invariant nutrition per 100 g verification and interactive production checklist.
+- Temperature (`temp_horno_c`) remains strictly invariant during scaling.
+
+### Block C — Recipe Decoration Inspiration Gallery *(Planned)*
+- Private Supabase Storage bucket `recipe-inspirations` with RLS policies scoped by `auth.uid()`.
+- Client-side HTML5 Canvas image compression prior to upload and short-lived **signed URLs** for rendering.
+- Optional clickable `external_url` field for Drive / Pinterest / Instagram / YouTube references (**never** embed Google Drive share links directly as `<img>` `src`).
+
+### Later Phases *(Planned)*
+- **Advanced Nutrition Label Templates:** FDA, COVENIN 2952-1, and Minimalist formats with PNG/PDF export, custom bakery logo upload, and Vite dynamic code splitting to reduce main bundle size.
+- **Business Operations Modules:** Costing & Pricing, Yield & Waste (`Mermas y Rendimiento`), Inventory & Orders (`Inventario y Pedidos`), and WhatsApp Center (`Centro WhatsApp`).
+- **Platform Hardening:** Installable PWA support and re-enabling Supabase Auth **"Confirm email"** before opening public signups.
+
+---
+
+## 5. Technical Decisions Log
+
+- **[2026-12] Canonical Publishable Key (`VITE_SUPABASE_PUBLISHABLE_KEY`):** Adopted Supabase's modern `sb_publishable_...` key naming convention in `src/lib/supabase.ts` and Vercel (stored as Config type) while maintaining fallback compatibility with `VITE_SUPABASE_ANON_KEY`.
+- **[2026-12] Idempotent Incremental Migrations (`supabase/migrations/`):** Kept `supabase/schema.sql` as the clean Phase 1 baseline and introduced timestamped, idempotent SQL migration files under `supabase/migrations/` for post-MVP schema additions (starting with `20261224_add_recipe_temp_c.sql`).
+- **[2026-12] Canonical Celsius Storage (`recipes.temp_horno_c`):** Store baking temperature exclusively in Celsius (`numeric`, range `-40..350`) in PostgreSQL while allowing users to view and enter values in either `°C` or `°F` via a client-side `localStorage` unit preference (`chokoretto_temp_unit`), completely decoupled from UI language (`es`/`en`).
+- **[2026-12] Graceful Unmigrated Column Fallback:** Recipe loading and saving detect missing-column Postgres/PostgREST errors (`42703` / `PGRST204`) when `temp_horno_c` is not yet applied in Supabase, retrying the save without `temp_horno_c` so core recipe workflows never break and showing a clear bilingual migration reminder.
+- **[2026-12] Read-Only Official TCA & Patch Workflow:** Client writes to `tca_venezuela` remain revoked and blocked by RLS; any data corrections to the imported 652-row INN TCA table are applied manually in Supabase via SQL patches (`supabase/tca_corrections.sql`).
+
+---
+
+## 6. AI Collaboration Protocol Checklist
+
+When starting any new implementation block or PR on Chokoretto Hub:
+1. Read `docs/PROJECT_CONTEXT.md` first to align with live deployment state, constraints, and roadmap order.
+2. Inspect affected files before editing; never modify `LICENSE`, `.env`, or `supabase/schema.sql` for incremental post-MVP migrations.
+3. Keep all code comments, SQL comments, TypeScript types, CSS classes, and docs in **English**; keep all UI copy bilingual (**ES** default, **EN** supported) in `src/i18n/translations.ts`.
+4. Preserve all non-negotiable nutrition rules (unrounded summation, single-pass display rounding, read-only preview, strict `NULL` handling, read-only `tca_venezuela`).
+5. Never read, print, or commit secrets from `.env`.
+6. Run `npm run build` (`tsc -b && vite build`) and inspect `git status` before handing off; never auto-commit or push unless explicitly instructed.
+7. Update the roadmap status and Technical Decisions Log in `docs/PROJECT_CONTEXT.md` as each block completes.

@@ -5,12 +5,15 @@ import {
   Plus,
   Scale,
   Search,
+  Thermometer,
   Trash2,
   UtensilsCrossed,
 } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useTemperatureUnit } from '../hooks/useTemperatureUnit';
 import { normalizeSearchText } from '../lib/ingredients';
-import { formatNumberDisplay } from '../lib/nutrition';
+import { formatNumberDisplay, parseNullableNumber } from '../lib/nutrition';
+import { formatCanonicalTemperaturePair } from '../lib/temperature';
 import type { Recipe } from '../types/database';
 
 interface RecipesDashboardProps {
@@ -32,6 +35,7 @@ export function RecipesDashboard({
   onDeleteRecipe,
 }: RecipesDashboardProps) {
   const { language, t } = useLanguage();
+  const { unit: preferredTempUnit, toggleUnit: toggleTempUnit } = useTemperatureUnit();
   const [search, setSearch] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -141,6 +145,11 @@ export function RecipesDashboard({
             const hasBaked =
               recipe.peso_horneado_final_g !== null &&
               Number(recipe.peso_horneado_final_g) > 0;
+            const parsedTempC = parseNullableNumber(recipe.temp_horno_c);
+            const tempDisplay =
+              parsedTempC !== null
+                ? formatCanonicalTemperaturePair(parsedTempC, preferredTempUnit, language)
+                : null;
 
             return (
               <article
@@ -195,6 +204,20 @@ export function RecipesDashboard({
                       {t.recipes.servingInfo}: {recipe.nombre_porcion} (
                       {formatNumberDisplay(Number(recipe.peso_porcion_g), 0, language)} g)
                     </span>
+
+                    {tempDisplay && (
+                      <button
+                        type="button"
+                        onClick={toggleTempUnit}
+                        title={`${tempDisplay.tooltip} — ${t.temperature.cardBadgeTooltip}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#DCE5DF] bg-[#F7F9F7] px-2.5 py-1 text-xs font-medium text-[#1B4332] transition-colors hover:border-[#2D6A4F] hover:bg-[#E9F2ED] cursor-pointer"
+                      >
+                        <Thermometer className="h-3 w-3 shrink-0 text-[#2D6A4F]" />
+                        <span className="font-mono font-semibold">{tempDisplay.primary}</span>
+                        <span className="text-[#616E7C]">·</span>
+                        <span className="font-mono text-[#52606D]">{tempDisplay.secondary}</span>
+                      </button>
+                    )}
                   </div>
                 </div>
 

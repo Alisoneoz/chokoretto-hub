@@ -55,12 +55,29 @@ export interface Recipe {
   descripcion: string | null;
   peso_crudo_total_g: number;
   peso_horneado_final_g: number | null;
+  temp_horno_c: number | null;
   nombre_porcion: string;
   peso_porcion_g: number;
   formato_etiqueta: string;
   created_at: string;
   updated_at: string;
 }
+
+/** Insert payload for `public.recipes` (temp_horno_c is optional for unmigrated fallback) */
+export interface RecipeInsert {
+  user_id: string;
+  nombre: string;
+  descripcion: string | null;
+  peso_crudo_total_g: number;
+  peso_horneado_final_g: number | null;
+  temp_horno_c?: number | null;
+  nombre_porcion: string;
+  peso_porcion_g: number;
+  formato_etiqueta: string;
+}
+
+/** Update payload for `public.recipes` */
+export type RecipeUpdate = Partial<RecipeInsert>;
 
 export interface RecipeIngredientRow {
   id: string;

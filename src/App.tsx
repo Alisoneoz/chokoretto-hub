@@ -10,6 +10,7 @@ import { SetupScreen } from './components/SetupScreen';
 import { TcaCatalog } from './components/TcaCatalog';
 import { LanguageProvider, useLanguage } from './contexts/LanguageContext';
 import { mapCustomToUnified, mapTcaToUnified } from './lib/ingredients';
+import { parseNullableNumber } from './lib/nutrition';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import type {
   CustomIngredient,
@@ -70,7 +71,13 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
 
       setTcaRows(((tcaRes.data ?? []) as TcaIngredient[]).map(mapTcaToUnified));
       setCustomRows((customRes.data ?? []) as CustomIngredient[]);
-      setRecipes((recipesRes.data ?? []) as Recipe[]);
+      const normalizedRecipes: Recipe[] = ((recipesRes.data ?? []) as Array<Partial<Recipe>>).map(
+        (row) => ({
+          ...(row as Recipe),
+          temp_horno_c: parseNullableNumber(row.temp_horno_c),
+        })
+      );
+      setRecipes(normalizedRecipes);
     } catch (err) {
       setDataError(err instanceof Error ? err.message : 'Error loading workspace data');
     } finally {

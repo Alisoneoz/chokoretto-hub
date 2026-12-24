@@ -4,6 +4,9 @@ A modular, mobile-first, bilingual (**ES / EN**) pastry management web applicati
 
 **Phase 1 (MVP)** delivers an exact, single-source-of-truth **Nutrition Facts Calculator** designed for pastry kitchens and artisanal bakeries—combining Venezuela's official TCA catalog with private commercial supplier labels while enforcing strict mathematical and `NULL`-safety rules.
 
+- **Live Demo:** [https://chokoretto-hub.vercel.app/](https://chokoretto-hub.vercel.app/)
+- **Architecture & Roadmap Context:** See [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md) for verified deployment state, technical decisions, and incremental post-MVP blocks.
+
 ---
 
 ## Phase 1 (MVP) Features
@@ -92,6 +95,8 @@ npm run build
 ---
 
 ## Roadmap (Coming Soon)
+
+See [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md) for the full block-by-block engineering roadmap and architectural decisions.
 
 - **Advanced Nutrition Label Templates**: FDA, COVENIN 2952-1, and Minimalist label layouts with high-resolution PNG/PDF export and custom bakery logo upload.
 - **Yield & Waste (`Mermas y Rendimiento`)**: Ingredient prep loss tracking and true batch yield costing.

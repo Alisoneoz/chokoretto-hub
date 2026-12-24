@@ -197,6 +197,27 @@ export interface TranslationDictionary {
     emptyTableTitle: string;
     emptyTableSubtitle: string;
   };
+  temperature: {
+    triggerLabel: string;
+    triggerTooltip: string;
+    popoverTitle: string;
+    popoverSubtitle: string;
+    celsiusLabel: string;
+    fahrenheitLabel: string;
+    preferredUnitLabel: string;
+    presetsHeading: string;
+    clearButton: string;
+    rangeValidationError: string;
+    recipeFieldLabel: string;
+    recipeFieldPlaceholderC: string;
+    recipeFieldPlaceholderF: string;
+    recipeFieldTooltip: string;
+    liveEquivalentLabel: string;
+    storedInCelsiusHint: string;
+    cardBadgeTooltip: string;
+    toggleUnitHint: string;
+    migrationPendingNotice: string;
+  };
   nutrients: Record<NutrientKey, string>;
   nutrientsShort: Record<NutrientKey, string>;
 }
@@ -418,6 +439,29 @@ export const translations: Record<Language, TranslationDictionary> = {
       emptyTableTitle: 'El catálogo TCA está vacío',
       emptyTableSubtitle:
         'Ejecuta supabase/schema.sql en el SQL Editor de Supabase para cargar los 15 alimentos iniciales o importa tu CSV de la TCA.',
+    },
+    temperature: {
+      triggerLabel: '°C/°F',
+      triggerTooltip: 'Conversor rápido de temperatura (°C ↔ °F)',
+      popoverTitle: 'Conversor de horno',
+      popoverSubtitle: 'Convierte al instante entre °C y °F',
+      celsiusLabel: 'Celsius (°C)',
+      fahrenheitLabel: 'Fahrenheit (°F)',
+      preferredUnitLabel: 'Unidad preferida',
+      presetsHeading: 'Temperaturas comunes de horneado',
+      clearButton: 'Limpiar',
+      rangeValidationError: 'Ingresa un valor válido entre -40 °C y 350 °C (-40 °F a 662 °F).',
+      recipeFieldLabel: 'Temperatura de horneado',
+      recipeFieldPlaceholderC: 'Opcional (ej. 180)',
+      recipeFieldPlaceholderF: 'Opcional (ej. 350)',
+      recipeFieldTooltip:
+        'Opcional. Puedes escribirla en °C o °F; se guarda internamente en °C y nunca se multiplica al escalar la receta.',
+      liveEquivalentLabel: 'Equivalente',
+      storedInCelsiusHint: 'Se guarda en °C como referencia de horno.',
+      cardBadgeTooltip: 'Clic para alternar visualización °C / °F',
+      toggleUnitHint: 'Alternar °C / °F',
+      migrationPendingNotice:
+        'Receta guardada sin temperatura de horneado porque falta la columna temp_horno_c en Supabase. Ejecuta supabase/migrations/20261224_add_recipe_temp_c.sql en el SQL Editor para habilitarla.',
     },
     nutrients: {
       calorias_kcal: 'Energía (Calorías)',
@@ -662,6 +706,29 @@ export const translations: Record<Language, TranslationDictionary> = {
       emptyTableTitle: 'The TCA catalog is empty',
       emptyTableSubtitle:
         'Run supabase/schema.sql in the Supabase SQL Editor to seed the 15 starter foods or import your full TCA CSV.',
+    },
+    temperature: {
+      triggerLabel: '°C/°F',
+      triggerTooltip: 'Quick oven temperature converter (°C ↔ °F)',
+      popoverTitle: 'Oven converter',
+      popoverSubtitle: 'Instant bidirectional °C ↔ °F conversion',
+      celsiusLabel: 'Celsius (°C)',
+      fahrenheitLabel: 'Fahrenheit (°F)',
+      preferredUnitLabel: 'Preferred display',
+      presetsHeading: 'Common pastry oven presets',
+      clearButton: 'Clear',
+      rangeValidationError: 'Enter a valid temperature between -40 °C and 350 °C (-40 °F to 662 °F).',
+      recipeFieldLabel: 'Baking temperature',
+      recipeFieldPlaceholderC: 'Optional (e.g. 180)',
+      recipeFieldPlaceholderF: 'Optional (e.g. 350)',
+      recipeFieldTooltip:
+        'Optional. Enter in either °C or °F; stored canonically in °C and never multiplied when scaling.',
+      liveEquivalentLabel: 'Equivalent',
+      storedInCelsiusHint: 'Stored canonically in °C as an oven setting.',
+      cardBadgeTooltip: 'Click to toggle °C / °F display',
+      toggleUnitHint: 'Toggle °C / °F',
+      migrationPendingNotice:
+        'Recipe saved without baking temperature because temp_horno_c is missing in Supabase. Run supabase/migrations/20261224_add_recipe_temp_c.sql in the SQL Editor to enable it.',
     },
     nutrients: {
       calorias_kcal: 'Energy (Calories)',

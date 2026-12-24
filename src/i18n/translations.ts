@@ -1,0 +1,693 @@
+import type { Language, NutrientKey } from '../types/database';
+
+export interface TranslationDictionary {
+  common: {
+    appName: string;
+    appTagline: string;
+    loading: string;
+    save: string;
+    saving: string;
+    saved: string;
+    cancel: string;
+    delete: string;
+    edit: string;
+    add: string;
+    close: string;
+    search: string;
+    comingSoon: string;
+    signOut: string;
+    grams: string;
+    per100g: string;
+    perServing: string;
+    noData: string;
+    tcaSource: string;
+    customSource: string;
+    optional: string;
+    required: string;
+    back: string;
+    confirmDelete: string;
+  };
+  setup: {
+    title: string;
+    subtitle: string;
+    badge: string;
+    step1Title: string;
+    step1Body: string;
+    step2Title: string;
+    step2Body: string;
+    step3Title: string;
+    step3Body: string;
+    envPreviewTitle: string;
+    footerNote: string;
+  };
+  auth: {
+    welcomeTitle: string;
+    welcomeSubtitle: string;
+    signInTab: string;
+    signUpTab: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    passwordLabel: string;
+    passwordPlaceholder: string;
+    signInButton: string;
+    signUpButton: string;
+    signingIn: string;
+    signingUp: string;
+    signUpSuccess: string;
+    invalidCredentials: string;
+    passwordHint: string;
+    trustBadge: string;
+    trustDescription: string;
+  };
+  nav: {
+    activeSection: string;
+    roadmapSection: string;
+    myRecipes: string;
+    ingredientPantry: string;
+    tcaCatalog: string;
+    yieldWaste: string;
+    recipeScaling: string;
+    inventoryOrders: string;
+    whatsappCenter: string;
+    tcaFooterNote: string;
+  };
+  recipes: {
+    title: string;
+    subtitle: string;
+    newRecipe: string;
+    searchPlaceholder: string;
+    emptyTitle: string;
+    emptySubtitle: string;
+    emptyAction: string;
+    rawWeight: string;
+    bakedWeight: string;
+    servingInfo: string;
+    updatedAt: string;
+    deleteConfirm: string;
+    openEditor: string;
+    countLabel: string;
+  };
+  editor: {
+    newRecipeTitle: string;
+    editRecipeTitle: string;
+    backToRecipes: string;
+    saveRecipe: string;
+    savingRecipe: string;
+    savedSuccess: string;
+    unsavedChanges: string;
+    recipeDetailsTitle: string;
+    recipeNameLabel: string;
+    recipeNamePlaceholder: string;
+    descriptionLabel: string;
+    descriptionPlaceholder: string;
+    yieldAndServingTitle: string;
+    rawWeightLabel: string;
+    rawWeightHelper: string;
+    bakedWeightLabel: string;
+    bakedWeightPlaceholder: string;
+    bakedWeightTooltip: string;
+    moistureLossBadge: string;
+    weightGainBadge: string;
+    servingNameLabel: string;
+    servingNamePlaceholder: string;
+    servingWeightLabel: string;
+    servingWeightTooltip: string;
+    servingsYieldSummary: string;
+    ingredientsSectionTitle: string;
+    searchIngredientsPlaceholder: string;
+    searchNoResults: string;
+    quickAddCustomButton: string;
+    emptyIngredientsTitle: string;
+    emptyIngredientsSubtitle: string;
+    quantityColumn: string;
+    ingredientColumn: string;
+    sourceColumn: string;
+    removeIngredient: string;
+    viewLabelMobile: string;
+    validationNameRequired: string;
+    validationServingWeight: string;
+    validationBakedWeight: string;
+    duplicateIngredientNotice: string;
+    addedIngredientToast: string;
+  };
+  preview: {
+    title: string;
+    subtitle: string;
+    lockedBadge: string;
+    lockedTooltip: string;
+    servingSizeHeader: string;
+    servingsPerContainer: string;
+    weightBasisRaw: string;
+    weightBasisBaked: string;
+    nutrientColumn: string;
+    per100gColumn: string;
+    perServingColumn: string;
+    coreSectionHeader: string;
+    optionalSectionHeader: string;
+    emptyStateTitle: string;
+    emptyStateSubtitle: string;
+    nullWarningTitle: string;
+    nullWarningSummary: string;
+    nullWarningPartialTag: string;
+    nullWarningAllMissingTag: string;
+    nullWarningMissingList: string;
+    integrityFooter: string;
+    coveninReferenceNote: string;
+  };
+  pantry: {
+    title: string;
+    subtitle: string;
+    addIngredient: string;
+    editIngredient: string;
+    searchPlaceholder: string;
+    emptyTitle: string;
+    emptySubtitle: string;
+    emptyAction: string;
+    deleteConfirm: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    brandLabel: string;
+    brandPlaceholder: string;
+    inputModeLabel: string;
+    modePer100g: string;
+    modePerServing: string;
+    supplierServingLabel: string;
+    supplierServingPlaceholder: string;
+    converterHint: string;
+    convertedPreviewLabel: string;
+    coreNutrientsHeading: string;
+    optionalNutrientsHeading: string;
+    optionalNutrientsHint: string;
+    validationNameRequired: string;
+    validationServingSizeRequired: string;
+    validationAtLeastOneCore: string;
+    savedSuccess: string;
+    saveAndAddToRecipe: string;
+  };
+  catalog: {
+    title: string;
+    subtitle: string;
+    searchPlaceholder: string;
+    totalCount: string;
+    readOnlyBadge: string;
+    innCodeColumn: string;
+    nameColumn: string;
+    emptySearchTitle: string;
+    emptySearchSubtitle: string;
+    emptyTableTitle: string;
+    emptyTableSubtitle: string;
+  };
+  nutrients: Record<NutrientKey, string>;
+  nutrientsShort: Record<NutrientKey, string>;
+}
+
+export const translations: Record<Language, TranslationDictionary> = {
+  es: {
+    common: {
+      appName: 'Chokoretto Hub',
+      appTagline: 'Gestión de Pastelería · TCA Venezuela',
+      loading: 'Cargando...',
+      save: 'Guardar',
+      saving: 'Guardando...',
+      saved: 'Guardado',
+      cancel: 'Cancelar',
+      delete: 'Eliminar',
+      edit: 'Editar',
+      add: 'Agregar',
+      close: 'Cerrar',
+      search: 'Buscar',
+      comingSoon: 'Próximamente',
+      signOut: 'Cerrar sesión',
+      grams: 'g',
+      per100g: 'Por 100 g',
+      perServing: 'Por porción',
+      noData: 'N/D',
+      tcaSource: 'TCA INN',
+      customSource: 'Proveedor',
+      optional: 'Opcional',
+      required: 'Obligatorio',
+      back: 'Volver',
+      confirmDelete: '¿Confirmar eliminación?',
+    },
+    setup: {
+      title: 'Conecta tu proyecto de Supabase',
+      subtitle:
+        'Chokoretto Hub necesita las credenciales de tu proyecto Supabase para autenticar usuarios y leer la Tabla de Composición de Alimentos (TCA) de Venezuela.',
+      badge: 'Configuración Inicial',
+      step1Title: '1. Crea tu archivo .env',
+      step1Body:
+        'Copia .env.example como .env en la raíz del proyecto y agrega tu VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY (Publishable key) desde Project Settings → API Keys en Supabase.',
+      step2Title: '2. Ejecuta el esquema SQL',
+      step2Body:
+        'Abre el SQL Editor en tu panel de Supabase y ejecuta el archivo supabase/schema.sql. Creará todas las tablas, políticas RLS y 15 ingredientes venezolanos de prueba.',
+      step3Title: '3. Reinicia el servidor local',
+      step3Body:
+        'Guarda el archivo .env y reinicia npm run dev para comenzar a crear recetas y calcular tablas nutricionales.',
+      envPreviewTitle: 'Variables requeridas (.env)',
+      footerNote:
+        'Fuente única de verdad: Tabla de Composición de Alimentos del INN (Venezuela) e insumos privados de proveedores locales.',
+    },
+    auth: {
+      welcomeTitle: 'Bienvenido a Chokoretto Hub',
+      welcomeSubtitle:
+        'Calculadora nutricional profesional para pastelería basada exclusivamente en la TCA del INN de Venezuela.',
+      signInTab: 'Iniciar sesión',
+      signUpTab: 'Crear cuenta',
+      emailLabel: 'Correo electrónico',
+      emailPlaceholder: 'chef@chokoretto.com',
+      passwordLabel: 'Contraseña',
+      passwordPlaceholder: '••••••••',
+      signInButton: 'Ingresar a mi obrador',
+      signUpButton: 'Crear cuenta de pastelería',
+      signingIn: 'Ingresando...',
+      signingUp: 'Creando cuenta...',
+      signUpSuccess:
+        'Cuenta creada. Si tu proyecto requiere confirmación de correo, revisa tu bandeja de entrada antes de iniciar sesión.',
+      invalidCredentials: 'Credenciales inválidas. Verifica tu correo y contraseña.',
+      passwordHint: 'Mínimo 6 caracteres.',
+      trustBadge: 'Cálculo exacto · Solo TCA Venezuela',
+      trustDescription:
+        'Valores por 100 g de porción comestible con ajuste de rendimiento al horneado y vista previa bloqueada.',
+    },
+    nav: {
+      activeSection: 'Módulos Activos',
+      roadmapSection: 'Próximas Fases',
+      myRecipes: 'Mis Recetas',
+      ingredientPantry: 'Despensa de Insumos',
+      tcaCatalog: 'Catálogo TCA',
+      yieldWaste: 'Mermas y Rendimiento',
+      recipeScaling: 'Escalado de Recetas',
+      inventoryOrders: 'Inventario y Pedidos',
+      whatsappCenter: 'Centro WhatsApp',
+      tcaFooterNote: 'Base oficial INN Venezuela',
+    },
+    recipes: {
+      title: 'Mis Recetas',
+      subtitle: 'Administra tus formulaciones y calcula sus valores nutricionales exactos.',
+      newRecipe: 'Nueva receta',
+      searchPlaceholder: 'Buscar receta por nombre o descripción...',
+      emptyTitle: 'Aún no tienes recetas guardadas',
+      emptySubtitle:
+        'Crea tu primera formulación usando ingredientes de la TCA de Venezuela o de tu despensa de proveedores.',
+      emptyAction: 'Crear primera receta',
+      rawWeight: 'Peso crudo',
+      bakedWeight: 'Peso horneado',
+      servingInfo: 'Porción',
+      updatedAt: 'Actualizada',
+      deleteConfirm: '¿Eliminar esta receta permanentemente? Esta acción no se puede deshacer.',
+      openEditor: 'Abrir editor',
+      countLabel: 'recetas',
+    },
+    editor: {
+      newRecipeTitle: 'Nueva receta',
+      editRecipeTitle: 'Editor de receta',
+      backToRecipes: 'Mis Recetas',
+      saveRecipe: 'Guardar receta',
+      savingRecipe: 'Guardando...',
+      savedSuccess: 'Receta guardada correctamente.',
+      unsavedChanges: 'Cambios sin guardar',
+      recipeDetailsTitle: 'Datos de la formulación',
+      recipeNameLabel: 'Nombre de la receta',
+      recipeNamePlaceholder: 'Ej. Ponqué de Chocolate Venezolano',
+      descriptionLabel: 'Descripción / notas (opcional)',
+      descriptionPlaceholder: 'Ej. Molde de 20 cm, horneado a 175 °C por 40 min',
+      yieldAndServingTitle: 'Rendimiento al horneado y porción',
+      rawWeightLabel: 'Peso crudo total (g)',
+      rawWeightHelper: 'Suma automática de ingredientes',
+      bakedWeightLabel: 'Peso horneado final (g)',
+      bakedWeightPlaceholder: 'Opcional (ej. 860)',
+      bakedWeightTooltip:
+        'Ingresa el peso real del producto después de hornear para ajustar la pérdida de humedad. Si se deja vacío, se usa el peso crudo total.',
+      moistureLossBadge: 'Pérdida de humedad',
+      weightGainBadge: 'Ganancia de peso',
+      servingNameLabel: 'Nombre de la porción casera',
+      servingNamePlaceholder: 'Ej. 1 rebanada',
+      servingWeightLabel: 'Tamaño de la porción (g)',
+      servingWeightTooltip: 'Peso en gramos de una porción individual del producto final.',
+      servingsYieldSummary: 'porciones por lote',
+      ingredientsSectionTitle: 'Ingredientes de la receta',
+      searchIngredientsPlaceholder: 'Buscar en TCA Venezuela o Despensa de Insumos...',
+      searchNoResults: 'No se encontraron ingredientes con ese término.',
+      quickAddCustomButton: '+ Insumo de proveedor',
+      emptyIngredientsTitle: 'Agrega tu primer ingrediente',
+      emptyIngredientsSubtitle:
+        'Usa el buscador superior para añadir alimentos de la TCA del INN o insumos comerciales de tus proveedores.',
+      quantityColumn: 'Cantidad (g)',
+      ingredientColumn: 'Ingrediente',
+      sourceColumn: 'Origen',
+      removeIngredient: 'Quitar ingrediente',
+      viewLabelMobile: 'Ver etiqueta',
+      validationNameRequired: 'Ingresa un nombre para la receta antes de guardar.',
+      validationServingWeight: 'El peso de la porción debe ser mayor a 0 g.',
+      validationBakedWeight: 'El peso horneado final debe ser mayor a 0 g o dejarse vacío.',
+      duplicateIngredientNotice: 'Este ingrediente ya está en la receta; puedes ajustar sus gramos abajo.',
+      addedIngredientToast: 'Ingrediente agregado',
+    },
+    preview: {
+      title: 'Información Nutricional',
+      subtitle: 'Vista previa en vivo · Solo lectura',
+      lockedBadge: 'Cálculo bloqueado',
+      lockedTooltip:
+        'Los valores nutricionales son estrictamente de solo lectura y se calculan automáticamente a partir de los ingredientes sin redondeo intermedio.',
+      servingSizeHeader: 'Tamaño de la porción',
+      servingsPerContainer: 'Porciones por receta',
+      weightBasisRaw: 'Base de cálculo: peso crudo total',
+      weightBasisBaked: 'Base de cálculo: peso horneado final',
+      nutrientColumn: 'Nutriente',
+      per100gColumn: 'Por 100 g',
+      perServingColumn: 'Por porción',
+      coreSectionHeader: 'Nutrientes principales (TCA)',
+      optionalSectionHeader: 'Nutrientes opcionales (Proveedores)',
+      emptyStateTitle: 'Sin datos para calcular',
+      emptyStateSubtitle:
+        'Agrega ingredientes con sus gramos en el panel izquierdo para ver los valores nutricionales en tiempo real.',
+      nullWarningTitle: 'Aviso de datos incompletos (valores NULL)',
+      nullWarningSummary:
+        'Los valores faltantes nunca se convierten en 0. Algunos ingredientes no declaran los siguientes nutrientes:',
+      nullWarningPartialTag: 'Suma parcial',
+      nullWarningAllMissingTag: 'Sin datos',
+      nullWarningMissingList: 'Faltante en',
+      integrityFooter:
+        'Sumatoria exacta sin redondeo intermedio; redondeo aplicado una sola vez al valor final mostrado.',
+      coveninReferenceNote: 'Fuente: TCA INN Venezuela + Etiquetas de proveedores locales.',
+    },
+    pantry: {
+      title: 'Despensa de Insumos',
+      subtitle:
+        'Registra ingredientes comerciales de proveedores locales copiando su etiqueta nutricional.',
+      addIngredient: 'Nuevo insumo',
+      editIngredient: 'Editar insumo',
+      searchPlaceholder: 'Buscar insumo por nombre o marca/proveedor...',
+      emptyTitle: 'Tu despensa de insumos está vacía',
+      emptySubtitle:
+        'Agrega chocolates, coberturas, cremas o harinas comerciales de tus proveedores locales para usarlos junto a la TCA.',
+      emptyAction: 'Registrar primer insumo',
+      deleteConfirm: '¿Eliminar este insumo de tu despensa?',
+      nameLabel: 'Nombre del insumo',
+      namePlaceholder: 'Ej. Cobertura de chocolate semiamargo 55%',
+      brandLabel: 'Marca / Proveedor',
+      brandPlaceholder: 'Ej. Chocolates El Rey / St. Moritz',
+      inputModeLabel: '¿Cómo aparecen los datos en la etiqueta del proveedor?',
+      modePer100g: 'Por 100 g',
+      modePerServing: 'Por porción (convertir a 100 g)',
+      supplierServingLabel: 'Tamaño de porción de la etiqueta (g)',
+      supplierServingPlaceholder: 'Ej. 30',
+      converterHint:
+        'Ingresa los valores exactos de la etiqueta por porción y Chokoretto Hub los convertirá automáticamente a base 100 g al guardar.',
+      convertedPreviewLabel: 'Equivalente por 100 g',
+      coreNutrientsHeading: 'Nutrientes principales',
+      optionalNutrientsHeading: 'Nutrientes opcionales (dejar vacío si la etiqueta no los declara)',
+      optionalNutrientsHint: 'Los campos vacíos se guardan como NULL, nunca como 0.',
+      validationNameRequired: 'Ingresa el nombre del insumo.',
+      validationServingSizeRequired: 'Ingresa un tamaño de porción válido mayor a 0 g.',
+      validationAtLeastOneCore: 'Ingresa al menos un valor nutricional principal.',
+      savedSuccess: 'Insumo guardado en tu despensa.',
+      saveAndAddToRecipe: 'Guardar y agregar a receta',
+    },
+    catalog: {
+      title: 'Catálogo TCA Venezuela',
+      subtitle:
+        'Tabla de Composición de Alimentos del Instituto Nacional de Nutrición (INN). Valores por 100 g de porción comestible.',
+      searchPlaceholder: 'Buscar por código INN o nombre en español / inglés...',
+      totalCount: 'alimentos en catálogo',
+      readOnlyBadge: 'Solo lectura · Oficial INN',
+      innCodeColumn: 'Código INN',
+      nameColumn: 'Alimento (por 100 g)',
+      emptySearchTitle: 'Sin coincidencias en el catálogo',
+      emptySearchSubtitle: 'Intenta otro término de búsqueda o agrega un insumo comercial en tu Despensa.',
+      emptyTableTitle: 'El catálogo TCA está vacío',
+      emptyTableSubtitle:
+        'Ejecuta supabase/schema.sql en el SQL Editor de Supabase para cargar los 15 alimentos iniciales o importa tu CSV de la TCA.',
+    },
+    nutrients: {
+      calorias_kcal: 'Energía (Calorías)',
+      proteinas_g: 'Proteínas',
+      grasas_totales_g: 'Grasas totales',
+      carbohidratos_totales_g: 'Carbohidratos totales',
+      carbohidratos_disponibles_g: 'Carbohidratos disponibles',
+      fibra_dietetica_g: 'Fibra dietética',
+      sodio_mg: 'Sodio',
+      grasas_saturadas_g: 'Grasas saturadas',
+      grasas_trans_g: 'Grasas trans',
+      azucares_anadidos_g: 'Azúcares añadidos',
+      colesterol_mg: 'Colesterol',
+    },
+    nutrientsShort: {
+      calorias_kcal: 'Calorías',
+      proteinas_g: 'Prot.',
+      grasas_totales_g: 'Grasas',
+      carbohidratos_totales_g: 'Carb. tot.',
+      carbohidratos_disponibles_g: 'Carb. disp.',
+      fibra_dietetica_g: 'Fibra',
+      sodio_mg: 'Sodio',
+      grasas_saturadas_g: 'Gr. sat.',
+      grasas_trans_g: 'Gr. trans',
+      azucares_anadidos_g: 'Az. añad.',
+      colesterol_mg: 'Colest.',
+    },
+  },
+  en: {
+    common: {
+      appName: 'Chokoretto Hub',
+      appTagline: 'Pastry Management · Venezuela TCA',
+      loading: 'Loading...',
+      save: 'Save',
+      saving: 'Saving...',
+      saved: 'Saved',
+      cancel: 'Cancel',
+      delete: 'Delete',
+      edit: 'Edit',
+      add: 'Add',
+      close: 'Close',
+      search: 'Search',
+      comingSoon: 'Coming Soon',
+      signOut: 'Sign out',
+      grams: 'g',
+      per100g: 'Per 100 g',
+      perServing: 'Per serving',
+      noData: 'N/A',
+      tcaSource: 'INN TCA',
+      customSource: 'Supplier',
+      optional: 'Optional',
+      required: 'Required',
+      back: 'Back',
+      confirmDelete: 'Confirm deletion?',
+    },
+    setup: {
+      title: 'Connect your Supabase project',
+      subtitle:
+        'Chokoretto Hub requires your Supabase project credentials to authenticate users and query Venezuela’s Food Composition Table (TCA).',
+      badge: 'Initial Setup',
+      step1Title: '1. Create your .env file',
+      step1Body:
+        'Copy .env.example to .env at the project root and fill in VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY (Publishable key) from Supabase Dashboard → Project Settings → API Keys.',
+      step2Title: '2. Run the SQL schema',
+      step2Body:
+        'Open the SQL Editor in your Supabase dashboard and run supabase/schema.sql. It creates all tables, RLS policies, and 15 starter Venezuelan pastry ingredients.',
+      step3Title: '3. Restart the local dev server',
+      step3Body:
+        'Save your .env file and restart npm run dev to start building recipes and calculating nutrition facts.',
+      envPreviewTitle: 'Required variables (.env)',
+      footerNote:
+        'Single source of truth: Venezuela INN Food Composition Table (TCA) plus private commercial supplier ingredients.',
+    },
+    auth: {
+      welcomeTitle: 'Welcome to Chokoretto Hub',
+      welcomeSubtitle:
+        'Professional pastry nutrition calculator powered exclusively by Venezuela’s INN Food Composition Table (TCA).',
+      signInTab: 'Sign in',
+      signUpTab: 'Create account',
+      emailLabel: 'Email address',
+      emailPlaceholder: 'chef@chokoretto.com',
+      passwordLabel: 'Password',
+      passwordPlaceholder: '••••••••',
+      signInButton: 'Sign in to my kitchen',
+      signUpButton: 'Create bakery account',
+      signingIn: 'Signing in...',
+      signingUp: 'Creating account...',
+      signUpSuccess:
+        'Account created. If your project requires email confirmation, please check your inbox before signing in.',
+      invalidCredentials: 'Invalid credentials. Please verify your email and password.',
+      passwordHint: 'Minimum 6 characters.',
+      trustBadge: 'Exact math · Venezuela TCA only',
+      trustDescription:
+        'Values per 100 g edible portion with baking moisture yield adjustment and locked live preview.',
+    },
+    nav: {
+      activeSection: 'Active Modules',
+      roadmapSection: 'Upcoming Phases',
+      myRecipes: 'My Recipes',
+      ingredientPantry: 'Ingredient Pantry',
+      tcaCatalog: 'TCA Catalog',
+      yieldWaste: 'Yield & Waste',
+      recipeScaling: 'Recipe Scaling',
+      inventoryOrders: 'Inventory & Orders',
+      whatsappCenter: 'WhatsApp Center',
+      tcaFooterNote: 'Official Venezuela INN base',
+    },
+    recipes: {
+      title: 'My Recipes',
+      subtitle: 'Manage your pastry formulations and calculate exact nutritional values.',
+      newRecipe: 'New recipe',
+      searchPlaceholder: 'Search recipes by name or description...',
+      emptyTitle: 'No saved recipes yet',
+      emptySubtitle:
+        'Create your first formulation using ingredients from Venezuela’s TCA catalog or your supplier pantry.',
+      emptyAction: 'Create first recipe',
+      rawWeight: 'Raw weight',
+      bakedWeight: 'Baked weight',
+      servingInfo: 'Serving',
+      updatedAt: 'Updated',
+      deleteConfirm: 'Permanently delete this recipe? This action cannot be undone.',
+      openEditor: 'Open editor',
+      countLabel: 'recipes',
+    },
+    editor: {
+      newRecipeTitle: 'New recipe',
+      editRecipeTitle: 'Recipe editor',
+      backToRecipes: 'My Recipes',
+      saveRecipe: 'Save recipe',
+      savingRecipe: 'Saving...',
+      savedSuccess: 'Recipe saved successfully.',
+      unsavedChanges: 'Unsaved changes',
+      recipeDetailsTitle: 'Formulation details',
+      recipeNameLabel: 'Recipe name',
+      recipeNamePlaceholder: 'e.g. Venezuelan Dark Chocolate Cake',
+      descriptionLabel: 'Description / notes (optional)',
+      descriptionPlaceholder: 'e.g. 8-inch pan, baked at 175 °C for 40 min',
+      yieldAndServingTitle: 'Baking yield & serving size',
+      rawWeightLabel: 'Total raw weight (g)',
+      rawWeightHelper: 'Auto-summed from ingredients',
+      bakedWeightLabel: 'Final baked weight (g)',
+      bakedWeightPlaceholder: 'Optional (e.g. 860)',
+      bakedWeightTooltip:
+        'Enter the actual baked product weight to account for moisture loss/yield. When blank, total raw weight is used.',
+      moistureLossBadge: 'Moisture loss',
+      weightGainBadge: 'Weight gain',
+      servingNameLabel: 'Household serving name',
+      servingNamePlaceholder: 'e.g. 1 slice',
+      servingWeightLabel: 'Serving size (g)',
+      servingWeightTooltip: 'Weight in grams of a single serving of the final product.',
+      servingsYieldSummary: 'servings per batch',
+      ingredientsSectionTitle: 'Recipe ingredients',
+      searchIngredientsPlaceholder: 'Search Venezuela TCA or Ingredient Pantry...',
+      searchNoResults: 'No ingredients matched that search.',
+      quickAddCustomButton: '+ Supplier ingredient',
+      emptyIngredientsTitle: 'Add your first ingredient',
+      emptyIngredientsSubtitle:
+        'Use the search bar above to add foods from the INN TCA catalog or commercial items from your pantry.',
+      quantityColumn: 'Amount (g)',
+      ingredientColumn: 'Ingredient',
+      sourceColumn: 'Source',
+      removeIngredient: 'Remove ingredient',
+      viewLabelMobile: 'View Label',
+      validationNameRequired: 'Please enter a recipe name before saving.',
+      validationServingWeight: 'Serving size must be greater than 0 g.',
+      validationBakedWeight: 'Final baked weight must be greater than 0 g or left empty.',
+      duplicateIngredientNotice: 'This ingredient is already in the recipe; adjust its grams below.',
+      addedIngredientToast: 'Ingredient added',
+    },
+    preview: {
+      title: 'Nutrition Facts',
+      subtitle: 'Live preview · Read-only',
+      lockedBadge: 'Locked calculation',
+      lockedTooltip:
+        'Nutritional values are strictly read-only and calculated directly from unrounded ingredient sums.',
+      servingSizeHeader: 'Serving size',
+      servingsPerContainer: 'Servings per recipe',
+      weightBasisRaw: 'Calculation basis: total raw weight',
+      weightBasisBaked: 'Calculation basis: final baked weight',
+      nutrientColumn: 'Nutrient',
+      per100gColumn: 'Per 100 g',
+      perServingColumn: 'Per serving',
+      coreSectionHeader: 'Core nutrients (TCA)',
+      optionalSectionHeader: 'Optional nutrients (Suppliers)',
+      emptyStateTitle: 'Nothing to calculate yet',
+      emptyStateSubtitle:
+        'Add ingredients with gram quantities on the left to preview exact nutrition facts in real time.',
+      nullWarningTitle: 'Incomplete data notice (NULL values)',
+      nullWarningSummary:
+        'Missing values are never converted to 0. One or more ingredients do not report the following nutrients:',
+      nullWarningPartialTag: 'Partial sum',
+      nullWarningAllMissingTag: 'No data',
+      nullWarningMissingList: 'Missing in',
+      integrityFooter:
+        'Exact unrounded ingredient summation; rounding applied once to final displayed values.',
+      coveninReferenceNote: 'Source: Venezuela INN TCA + Local supplier labels.',
+    },
+    pantry: {
+      title: 'Ingredient Pantry',
+      subtitle:
+        'Store commercial ingredients from local suppliers using their nutrition facts label.',
+      addIngredient: 'New ingredient',
+      editIngredient: 'Edit ingredient',
+      searchPlaceholder: 'Search pantry by name or brand/supplier...',
+      emptyTitle: 'Your ingredient pantry is empty',
+      emptySubtitle:
+        'Add commercial chocolates, creams, coatings, or specialty flours from local suppliers to use alongside the TCA.',
+      emptyAction: 'Add first ingredient',
+      deleteConfirm: 'Delete this ingredient from your pantry?',
+      nameLabel: 'Ingredient name',
+      namePlaceholder: 'e.g. Semi-sweet chocolate couverture 55%',
+      brandLabel: 'Brand / Supplier',
+      brandPlaceholder: 'e.g. Chocolates El Rey / St. Moritz',
+      inputModeLabel: 'How are values listed on the supplier label?',
+      modePer100g: 'Per 100 g',
+      modePerServing: 'Per serving (auto-convert to 100 g)',
+      supplierServingLabel: 'Supplier label serving size (g)',
+      supplierServingPlaceholder: 'e.g. 30',
+      converterHint:
+        'Enter the exact per-serving values from the supplier label and Chokoretto Hub will automatically convert them to per-100g on save.',
+      convertedPreviewLabel: 'Per 100 g equivalent',
+      coreNutrientsHeading: 'Core nutrients',
+      optionalNutrientsHeading: 'Optional nutrients (leave blank if not listed on label)',
+      optionalNutrientsHint: 'Blank fields are stored as NULL, never as 0.',
+      validationNameRequired: 'Please enter an ingredient name.',
+      validationServingSizeRequired: 'Please enter a valid serving size greater than 0 g.',
+      validationAtLeastOneCore: 'Please enter at least one core nutritional value.',
+      savedSuccess: 'Ingredient saved to your pantry.',
+      saveAndAddToRecipe: 'Save & add to recipe',
+    },
+    catalog: {
+      title: 'Venezuela TCA Catalog',
+      subtitle:
+        'National Institute of Nutrition (INN) Food Composition Table. Values per 100 g edible portion.',
+      searchPlaceholder: 'Search by INN code or Spanish / English food name...',
+      totalCount: 'foods in catalog',
+      readOnlyBadge: 'Read-only · Official INN',
+      innCodeColumn: 'INN Code',
+      nameColumn: 'Food (per 100 g)',
+      emptySearchTitle: 'No matching foods found',
+      emptySearchSubtitle: 'Try another search term or add a commercial supplier item in your Pantry.',
+      emptyTableTitle: 'The TCA catalog is empty',
+      emptyTableSubtitle:
+        'Run supabase/schema.sql in the Supabase SQL Editor to seed the 15 starter foods or import your full TCA CSV.',
+    },
+    nutrients: {
+      calorias_kcal: 'Energy (Calories)',
+      proteinas_g: 'Protein',
+      grasas_totales_g: 'Total fat',
+      carbohidratos_totales_g: 'Total carbohydrate',
+      carbohidratos_disponibles_g: 'Available carbohydrate',
+      fibra_dietetica_g: 'Dietary fiber',
+      sodio_mg: 'Sodium',
+      grasas_saturadas_g: 'Saturated fat',
+      grasas_trans_g: 'Trans fat',
+      azucares_anadidos_g: 'Added sugars',
+      colesterol_mg: 'Cholesterol',
+    },
+    nutrientsShort: {
+      calorias_kcal: 'Calories',
+      proteinas_g: 'Protein',
+      grasas_totales_g: 'Fat',
+      carbohidratos_totales_g: 'Total carb',
+      carbohidratos_disponibles_g: 'Avail. carb',
+      fibra_dietetica_g: 'Fiber',
+      sodio_mg: 'Sodium',
+      grasas_saturadas_g: 'Sat. fat',
+      grasas_trans_g: 'Trans fat',
+      azucares_anadidos_g: 'Added sug.',
+      colesterol_mg: 'Cholest.',
+    },
+  },
+};

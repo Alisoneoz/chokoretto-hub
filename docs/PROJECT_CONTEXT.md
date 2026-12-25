@@ -58,7 +58,7 @@ This document is the living source of truth for **Chokoretto Hub**: verified pro
 ## 4. Post-MVP Roadmap (Incremental Blocks)
 
 ### Block A — Context Doc, Live URL & Bidirectional Temperature Converter (`°C <-> °F`)
-- **Status:** Implemented locally; SQL migration `supabase/migrations/20261224_add_recipe_temp_c.sql` pending manual execution in the Supabase SQL Editor.
+- **Status:** Shipped and live on Vercel ([`https://chokoretto-hub.vercel.app/`](https://chokoretto-hub.vercel.app/)).
 - **Scope:**
   - Living `docs/PROJECT_CONTEXT.md` and live Vercel URL added to `README.md`.
   - Pure bidirectional temperature helpers (`src/lib/temperature.ts`) with validation (`-40` to `350 °C` / `-40` to `662 °F`), fractional hints, and common pastry presets (`150`, `160`, `170`, `175`, `180`, `200`, `220` °C).
@@ -66,13 +66,14 @@ This document is the living source of truth for **Chokoretto Hub**: verified pro
   - Global navbar popover (`TemperatureConverterPopover`) next to `LanguageToggle` in `AppLayout`.
   - Optional per-recipe baking temperature input saved canonically to `recipes.temp_horno_c` (empty -> `NULL`), card badge with quick toggle/preview on `RecipesDashboard`, and graceful fallback notice if `temp_horno_c` has not yet been migrated in Supabase.
 
-### Block B — Saved Recipes Vault & Anchor-Ingredient Scaling Calculator *(Next)*
-- Non-destructive preview mode for scaling saved recipes by target weight, multiplier, or **anchor ingredient** (e.g., scale entire batch based on available flour or chocolate).
-- Automatic **Baker's Percentages** display and discrete unit helper tips for eggs, yolks, and egg whites.
-- Invariant nutrition per 100 g verification and interactive production checklist.
-- Temperature (`temp_horno_c`) remains strictly invariant during scaling.
+### Block B — Saved Recipes Vault & Anchor-Ingredient Scaling Calculator
+- **Status:** Implemented locally (pending manual testing and push; no new SQL migration required).
+- **Scope:**
+  - Pure scaling helper library (`src/lib/scaling.ts`) for scale factor computation, non-destructive unrounded item scaling, Baker's Percentage relative to anchor (`100%`), word-boundary discrete egg detection, and display formatters.
+  - Upgraded Saved Recipes Vault (`src/components/RecipesDashboard.tsx`) with live search, ingredient counts, raw/baked weights, clickable `temp_horno_c` toggle, and quick actions (*Open & Scale*, *Edit*, *Duplicate*, *Delete*).
+  - Non-destructive `RecipeDetailView` (`src/components/RecipeDetailView.tsx`) supporting anchor-ingredient scaling (defaulting to flour or heaviest ingredient), quick multipliers (`0.5×`, `1×`, `1.5×`, `2×`, `3×`), optional Baker's % column, discrete egg weighing tip, local production checklist with progress counter, **"Save as New Copy"** (preserving unchanged `temp_horno_c` and Block A migration fallback), and live invariant Nutrition Facts preview.
 
-### Block C — Recipe Decoration Inspiration Gallery *(Planned)*
+### Block C — Recipe Decoration Inspiration Gallery *(Next)*
 - Private Supabase Storage bucket `recipe-inspirations` with RLS policies scoped by `auth.uid()`.
 - Client-side HTML5 Canvas image compression prior to upload and short-lived **signed URLs** for rendering.
 - Optional clickable `external_url` field for Drive / Pinterest / Instagram / YouTube references (**never** embed Google Drive share links directly as `<img>` `src`).
@@ -90,6 +91,8 @@ This document is the living source of truth for **Chokoretto Hub**: verified pro
 - **[2026-12] Idempotent Incremental Migrations (`supabase/migrations/`):** Kept `supabase/schema.sql` as the clean Phase 1 baseline and introduced timestamped, idempotent SQL migration files under `supabase/migrations/` for post-MVP schema additions (starting with `20261224_add_recipe_temp_c.sql`).
 - **[2026-12] Canonical Celsius Storage (`recipes.temp_horno_c`):** Store baking temperature exclusively in Celsius (`numeric`, range `-40..350`) in PostgreSQL while allowing users to view and enter values in either `°C` or `°F` via a client-side `localStorage` unit preference (`chokoretto_temp_unit`), completely decoupled from UI language (`es`/`en`).
 - **[2026-12] Graceful Unmigrated Column Fallback:** Recipe loading and saving detect missing-column Postgres/PostgREST errors (`42703` / `PGRST204`) when `temp_horno_c` is not yet applied in Supabase, retrying the save without `temp_horno_c` so core recipe workflows never break and showing a clear bilingual migration reminder.
+- **[2026-12] Non-Destructive Anchor Scaling & Invariant Properties:** Scaling operates strictly in local preview state (`RecipeDetailView`) using exact unrounded ratios from `src/lib/scaling.ts`, guaranteeing per-100 g nutrition invariance and keeping `temp_horno_c` strictly unchanged when saving a scaled copy (`roundPersistedGrams` caps persisted copy grams at 2 decimals).
+- **[2026-12] Dual Serving Mode (`g` vs `1/N` Batch Fraction) & Water-Loss Basis Clarity:** New recipes initialize serving weight (`peso_porcion_g`) to `100 g`. `NutritionPreview` provides a non-destructive toggle between **By weight (`g`)** and **By batch fraction (`1/N`)** (`1/2` through `1/16` plus custom integer `N >= 1`). Fraction nutrients are computed directly from `unroundedTotalBatch / N` with single-pass display rounding—remaining valid without `peso_horneado_final_g` because normal baking water evaporation does not remove macronutrients from a whole-batch fraction—while **Per 100 g** values explicitly display **Raw weight basis** (`Base cruda`) vs **Baked weight basis** (`Base horneada`) so bakers understand nutrient concentration when moisture evaporates.
 - **[2026-12] Read-Only Official TCA & Patch Workflow:** Client writes to `tca_venezuela` remain revoked and blocked by RLS; any data corrections to the imported 652-row INN TCA table are applied manually in Supabase via SQL patches (`supabase/tca_corrections.sql`).
 
 ---

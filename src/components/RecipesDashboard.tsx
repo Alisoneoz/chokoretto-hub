@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
 import {
-  ChevronRight,
   Clock,
+  Copy,
+  Edit3,
+  Layers,
   Plus,
   Scale,
   Search,
+  SlidersHorizontal,
   Thermometer,
   Trash2,
   UtensilsCrossed,
@@ -13,31 +16,41 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { useTemperatureUnit } from '../hooks/useTemperatureUnit';
 import { normalizeSearchText } from '../lib/ingredients';
 import { formatNumberDisplay, parseNullableNumber } from '../lib/nutrition';
+import { formatGrams } from '../lib/scaling';
 import { formatCanonicalTemperaturePair } from '../lib/temperature';
 import type { Recipe } from '../types/database';
 
 interface RecipesDashboardProps {
   recipes: Recipe[];
+  ingredientCounts: Record<string, number>;
   loading: boolean;
   onCreateNew: () => void;
+  onOpenRecipeDetail: (recipe: Recipe) => void;
   onEditRecipe: (recipe: Recipe) => void;
+  onDuplicateRecipe: (recipe: Recipe) => Promise<void>;
   onDeleteRecipe: (recipe: Recipe) => Promise<void>;
 }
 
 /**
- * "My Recipes" ("Mis Recetas") dashboard listing user pastry formulations.
+ * Saved Recipes Vault ("Mis Recetas") listing user pastry formulations with
+ * instant search, ingredient count, raw/baked weights, oven temperature toggle,
+ * and quick actions (Open & Scale, Edit, Duplicate, Delete).
  */
 export function RecipesDashboard({
   recipes,
+  ingredientCounts,
   loading,
   onCreateNew,
+  onOpenRecipeDetail,
   onEditRecipe,
+  onDuplicateRecipe,
   onDeleteRecipe,
 }: RecipesDashboardProps) {
   const { language, t } = useLanguage();
   const { unit: preferredTempUnit, toggleUnit: toggleTempUnit } = useTemperatureUnit();
   const [search, setSearch] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = normalizeSearchText(search);
@@ -56,6 +69,15 @@ export function RecipesDashboard({
       await onDeleteRecipe(recipe);
     } finally {
       setDeletingId(null);
+    }
+  }
+
+  async function handleDuplicate(recipe: Recipe) {
+    setDuplicatingId(recipe.id);
+    try {
+      await onDuplicateRecipe(recipe);
+    } finally {
+      setDuplicatingId(null);
     }
   }
 
@@ -90,7 +112,7 @@ export function RecipesDashboard({
         </button>
       </div>
 
-      {/* Search & count bar */}
+      {/* Live search & count bar */}
       {recipes.length > 0 && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1 max-w-md">
@@ -109,13 +131,13 @@ export function RecipesDashboard({
         </div>
       )}
 
-      {/* Recipe grid or empty state */}
+      {/* Recipe grid, empty search state, or zero-recipes state */}
       {loading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[1, 2, 3].map((idx) => (
             <div
               key={idx}
-              className="h-44 animate-pulse rounded-2xl border border-[#E4ECE7] bg-white p-5"
+              className="h-52 animate-pulse rounded-2xl border border-[#E4ECE7] bg-white p-5"
             />
           ))}
         </div>
@@ -139,17 +161,28 @@ export function RecipesDashboard({
             <span>{t.recipes.emptyAction}</span>
           </button>
         </div>
+      ) : filtered.length === 0 ? (
+        <div className="rounded-2xl border border-[#DCE5DF] bg-white px-6 py-12 text-center shadow-xs">
+          <p className="text-sm font-semibold text-[#1F2933]">
+            {t.recipes.emptySearchTitle}
+          </p>
+          <p className="mt-1 text-xs text-[#616E7C]">
+            {t.recipes.emptySearchSubtitle}
+          </p>
+        </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((recipe) => {
-            const hasBaked =
-              recipe.peso_horneado_final_g !== null &&
-              Number(recipe.peso_horneado_final_g) > 0;
+            const rawWeightG = Number(recipe.peso_crudo_total_g) || 0;
+            const bakedWeightG = parseNullableNumber(recipe.peso_horneado_final_g);
+            const hasBaked = bakedWeightG !== null && bakedWeightG > 0;
             const parsedTempC = parseNullableNumber(recipe.temp_horno_c);
             const tempDisplay =
               parsedTempC !== null
                 ? formatCanonicalTemperaturePair(parsedTempC, preferredTempUnit, language)
                 : null;
+            const ingCount = ingredientCounts[recipe.id] ?? 0;
+            const isDuplicating = duplicatingId === recipe.id;
 
             return (
               <article
@@ -160,20 +193,34 @@ export function RecipesDashboard({
                   <div className="flex items-start justify-between gap-2">
                     <button
                       type="button"
-                      onClick={() => onEditRecipe(recipe)}
+                      onClick={() => onOpenRecipeDetail(recipe)}
                       className="text-left text-base font-bold text-[#1F2933] group-hover:text-[#1B4332] cursor-pointer"
                     >
                       {recipe.nombre}
                     </button>
-                    <button
-                      type="button"
-                      disabled={deletingId === recipe.id}
-                      onClick={() => handleDelete(recipe)}
-                      aria-label={t.common.delete}
-                      className="rounded-lg p-1.5 text-[#9AA5B1] transition-colors hover:bg-red-50 hover:text-red-600 cursor-pointer"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <button
+                        type="button"
+                        disabled={isDuplicating}
+                        onClick={() => void handleDuplicate(recipe)}
+                        title={t.recipes.duplicate}
+                        aria-label={t.recipes.duplicate}
+                        className="rounded-lg p-1.5 text-[#7B8794] transition-colors hover:bg-[#E9F2ED] hover:text-[#1B4332] disabled:opacity-50 cursor-pointer"
+                      >
+                        <Copy className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deletingId === recipe.id}
+                        onClick={() => void handleDelete(recipe)}
+                        title={t.common.delete}
+                        aria-label={t.common.delete}
+                        className="rounded-lg p-1.5 text-[#9AA5B1] transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
 
                   {recipe.descripcion && (
@@ -182,25 +229,34 @@ export function RecipesDashboard({
                     </p>
                   )}
 
+                  {/* Metadata chips */}
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#F7F9F7] px-2.5 py-1 text-xs font-medium text-[#1F2933] border border-[#E4ECE7]">
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-[#E4ECE7] bg-[#F7F9F7] px-2.5 py-1 text-xs font-medium text-[#1F2933]">
+                      <Layers className="h-3 w-3 text-[#2D6A4F]" />
+                      <strong className="font-mono">{ingCount}</strong>{' '}
+                      {ingCount === 1
+                        ? t.recipes.ingredientSingular
+                        : t.recipes.ingredientPlural}
+                    </span>
+
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-[#E4ECE7] bg-[#F7F9F7] px-2.5 py-1 text-xs font-medium text-[#1F2933]">
                       <Scale className="h-3 w-3 text-[#2D6A4F]" />
-                      {hasBaked ? t.recipes.bakedWeight : t.recipes.rawWeight}:{' '}
+                      {t.recipes.rawWeight}:{' '}
                       <strong className="font-mono">
-                        {formatNumberDisplay(
-                          Number(
-                            hasBaked
-                              ? recipe.peso_horneado_final_g
-                              : recipe.peso_crudo_total_g
-                          ),
-                          0,
-                          language
-                        )}{' '}
-                        g
+                        {formatGrams(rawWeightG, language)}
                       </strong>
                     </span>
 
-                    <span className="inline-flex items-center rounded-lg bg-[#E9F2ED] px-2.5 py-1 text-xs font-medium text-[#1B4332]">
+                    {hasBaked && (
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-[#E9F2ED] px-2.5 py-1 text-xs font-medium text-[#1B4332]">
+                        {t.recipes.bakedWeight}:{' '}
+                        <strong className="font-mono">
+                          {formatGrams(bakedWeightG, language)}
+                        </strong>
+                      </span>
+                    )}
+
+                    <span className="inline-flex items-center rounded-lg border border-[#E4ECE7] bg-white px-2.5 py-1 text-xs font-medium text-[#52606D]">
                       {t.recipes.servingInfo}: {recipe.nombre_porcion} (
                       {formatNumberDisplay(Number(recipe.peso_porcion_g), 0, language)} g)
                     </span>
@@ -221,20 +277,39 @@ export function RecipesDashboard({
                   </div>
                 </div>
 
-                <div className="mt-5 flex items-center justify-between border-t border-[#EDF2EE] pt-3.5">
-                  <span className="inline-flex items-center gap-1 text-[11px] text-[#7B8794]">
-                    <Clock className="h-3 w-3" />
-                    {t.recipes.updatedAt}: {formatDate(recipe.updated_at)}
-                  </span>
+                {/* Card footer with date + quick actions */}
+                <div className="mt-5 space-y-3 border-t border-[#EDF2EE] pt-3.5">
+                  <div className="flex items-center justify-between text-[11px] text-[#7B8794]">
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3 w-3" />
+                      {t.recipes.updatedAt}: {formatDate(recipe.updated_at)}
+                    </span>
+                    {isDuplicating && (
+                      <span className="font-semibold text-[#2D6A4F]">
+                        {t.recipes.duplicating}
+                      </span>
+                    )}
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onEditRecipe(recipe)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#1B4332] hover:text-[#2D6A4F] cursor-pointer"
-                  >
-                    <span>{t.recipes.openEditor}</span>
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onOpenRecipeDetail(recipe)}
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1B4332] px-3 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#143326] cursor-pointer"
+                    >
+                      <SlidersHorizontal className="h-3.5 w-3.5 text-[#B7E4C7]" />
+                      <span>{t.recipes.openAndScale}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onEditRecipe(recipe)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D4DFD8] bg-white px-3 py-2 text-xs font-semibold text-[#1F2933] transition-colors hover:border-[#2D6A4F] hover:bg-[#F7F9F7] cursor-pointer"
+                    >
+                      <Edit3 className="h-3.5 w-3.5 text-[#2D6A4F]" />
+                      <span>{t.recipes.openEditor}</span>
+                    </button>
+                  </div>
                 </div>
               </article>
             );

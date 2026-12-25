@@ -67,6 +67,8 @@ export interface TranslationDictionary {
     tcaCatalog: string;
     yieldWaste: string;
     recipeScaling: string;
+    recipeScalingBadge: string;
+    recipeScalingTooltip: string;
     inventoryOrders: string;
     whatsappCenter: string;
     tcaFooterNote: string;
@@ -79,13 +81,68 @@ export interface TranslationDictionary {
     emptyTitle: string;
     emptySubtitle: string;
     emptyAction: string;
+    emptySearchTitle: string;
+    emptySearchSubtitle: string;
     rawWeight: string;
     bakedWeight: string;
     servingInfo: string;
     updatedAt: string;
     deleteConfirm: string;
     openEditor: string;
+    openAndScale: string;
+    duplicate: string;
+    duplicating: string;
+    duplicateSuffix: string;
+    duplicateSuccess: string;
+    ingredientSingular: string;
+    ingredientPlural: string;
     countLabel: string;
+  };
+  scaling: {
+    previewBadge: string;
+    nonDestructiveNote: string;
+    saveAsNewCopy: string;
+    baseWeightChip: string;
+    scaledWeightChip: string;
+    bakedWeightChip: string;
+    tempUnchangedNote: string;
+    controlsTitle: string;
+    anchorLabel: string;
+    anchorBaseLabel: string;
+    targetWeightLabel: string;
+    targetWeightPlaceholder: string;
+    quickMultipliersLabel: string;
+    scaleFactorLabel: string;
+    resetToOneX: string;
+    validationTargetPositive: string;
+    ingredientsHeading: string;
+    bakersPercentToggle: string;
+    checklistToggle: string;
+    checklistProgress: string;
+    clearChecks: string;
+    anchorBadge: string;
+    colIngredient: string;
+    colBase: string;
+    colScaled: string;
+    colDiff: string;
+    colBakersPercent: string;
+    eggTipTitle: string;
+    eggTipBody: string;
+    noIngredientsTitle: string;
+    noIngredientsSubtitle: string;
+    editToAddIngredients: string;
+    nutritionInvariantNote: string;
+    saveCopyModalTitle: string;
+    saveCopyModalSubtitle: string;
+    saveCopyNameLabel: string;
+    saveCopySummaryWeight: string;
+    saveCopySummaryBaked: string;
+    saveCopySummaryTemp: string;
+    saveCopySubmit: string;
+    saveCopySaving: string;
+    saveCopySuccess: string;
+    openNewCopy: string;
+    validationCopyNameRequired: string;
   };
   editor: {
     newRecipeTitle: string;
@@ -135,10 +192,26 @@ export interface TranslationDictionary {
     subtitle: string;
     lockedBadge: string;
     lockedTooltip: string;
+    servingModeLabel: string;
+    modeByWeight: string;
+    modeByFraction: string;
+    fractionCustomLabel: string;
+    fractionCustomInvalid: string;
+    fractionOfBatch: string;
+    fractionServingSingular: string;
+    fractionServingPlural: string;
+    fractionEstBakedLabel: string;
+    fractionEstRawLabel: string;
+    fractionRawMacrosNote: string;
+    applyFractionButton: string;
+    applyFractionApplied: string;
     servingSizeHeader: string;
     servingsPerContainer: string;
     weightBasisRaw: string;
     weightBasisBaked: string;
+    basisBadgeRaw: string;
+    basisBadgeBaked: string;
+    rawBasisWaterLossNote: string;
     nutrientColumn: string;
     per100gColumn: string;
     perServingColumn: string;
@@ -148,6 +221,7 @@ export interface TranslationDictionary {
     emptyStateSubtitle: string;
     nullWarningTitle: string;
     nullWarningSummary: string;
+    nullWarningSupplierClarification: string;
     nullWarningPartialTag: string;
     nullWarningAllMissingTag: string;
     nullWarningMissingList: string;
@@ -298,26 +372,88 @@ export const translations: Record<Language, TranslationDictionary> = {
       tcaCatalog: 'Catálogo TCA',
       yieldWaste: 'Mermas y Rendimiento',
       recipeScaling: 'Escalado de Recetas',
+      recipeScalingBadge: 'En Mis Recetas',
+      recipeScalingTooltip: 'Disponible al abrir cualquier receta en Mis Recetas',
       inventoryOrders: 'Inventario y Pedidos',
       whatsappCenter: 'Centro WhatsApp',
       tcaFooterNote: 'Base oficial INN Venezuela',
     },
     recipes: {
       title: 'Mis Recetas',
-      subtitle: 'Administra tus formulaciones y calcula sus valores nutricionales exactos.',
+      subtitle: 'Tu bóveda de formulaciones para escalar lotes y calcular tablas nutricionales exactas.',
       newRecipe: 'Nueva receta',
       searchPlaceholder: 'Buscar receta por nombre o descripción...',
       emptyTitle: 'Aún no tienes recetas guardadas',
       emptySubtitle:
         'Crea tu primera formulación usando ingredientes de la TCA de Venezuela o de tu despensa de proveedores.',
       emptyAction: 'Crear primera receta',
+      emptySearchTitle: 'No se encontraron recetas',
+      emptySearchSubtitle: 'Prueba con otro término de búsqueda o crea una nueva receta.',
       rawWeight: 'Peso crudo',
       bakedWeight: 'Peso horneado',
       servingInfo: 'Porción',
       updatedAt: 'Actualizada',
       deleteConfirm: '¿Eliminar esta receta permanentemente? Esta acción no se puede deshacer.',
-      openEditor: 'Abrir editor',
+      openEditor: 'Editar',
+      openAndScale: 'Abrir y escalar',
+      duplicate: 'Duplicar',
+      duplicating: 'Duplicando...',
+      duplicateSuffix: 'Copia',
+      duplicateSuccess: 'Copia creada correctamente en tu bóveda.',
+      ingredientSingular: 'ingrediente',
+      ingredientPlural: 'ingredientes',
       countLabel: 'recetas',
+    },
+    scaling: {
+      previewBadge: 'Vista previa · No destructiva',
+      nonDestructiveNote:
+        'El escalado no modifica tu receta maestra en Supabase. Usa "Guardar como nueva copia" si deseas conservar el lote escalado.',
+      saveAsNewCopy: 'Guardar como nueva copia',
+      baseWeightChip: 'Peso base',
+      scaledWeightChip: 'Lote escalado',
+      bakedWeightChip: 'Peso horneado',
+      tempUnchangedNote: 'La temperatura del horno no se multiplica al escalar.',
+      controlsTitle: 'Escalado por ingrediente ancla',
+      anchorLabel: 'Ingrediente ancla (100%)',
+      anchorBaseLabel: 'Base',
+      targetWeightLabel: 'Peso objetivo del ancla (g)',
+      targetWeightPlaceholder: 'Ej. 500',
+      quickMultipliersLabel: 'Multiplicadores rápidos',
+      scaleFactorLabel: 'Factor',
+      resetToOneX: 'Restablecer 1×',
+      validationTargetPositive: 'Ingresa un peso objetivo mayor a 0 g para escalar.',
+      ingredientsHeading: 'Ingredientes del lote',
+      bakersPercentToggle: 'Porcentaje panadero (%)',
+      checklistToggle: 'Checklist de producción',
+      checklistProgress: 'pesados',
+      clearChecks: 'Limpiar checks',
+      anchorBadge: 'Ancla · 100%',
+      colIngredient: 'Ingrediente',
+      colBase: 'Base (g)',
+      colScaled: 'Escalado (g)',
+      colDiff: 'Dif. (+/- g)',
+      colBakersPercent: '% Panadero',
+      eggTipTitle: 'Consejo de pastelería para huevos',
+      eggTipBody:
+        'Al escalar ingredientes de huevo (entero, yema o clara), pesa el huevo ligeramente batido en gramos en lugar de redondear por unidad entera para mantener la hidratación exacta.',
+      noIngredientsTitle: 'Esta receta aún no tiene ingredientes',
+      noIngredientsSubtitle:
+        'Abre el editor para agregar ingredientes de la TCA o de tu despensa antes de escalar el lote.',
+      editToAddIngredients: 'Ir al editor',
+      nutritionInvariantNote:
+        'Los valores nutricionales por 100 g permanecen matemáticamente invariantes al escalar proporcionalmente la receta.',
+      saveCopyModalTitle: 'Guardar lote escalado como nueva receta',
+      saveCopyModalSubtitle:
+        'Se creará una receta independiente con las cantidades escaladas sin alterar la receta original.',
+      saveCopyNameLabel: 'Nombre de la nueva copia',
+      saveCopySummaryWeight: 'Peso crudo escalado',
+      saveCopySummaryBaked: 'Peso horneado estimado',
+      saveCopySummaryTemp: 'Temperatura de horno (sin cambios)',
+      saveCopySubmit: 'Crear nueva copia',
+      saveCopySaving: 'Guardando copia...',
+      saveCopySuccess: 'Nueva copia guardada correctamente.',
+      openNewCopy: 'Abrir nueva copia',
+      validationCopyNameRequired: 'Ingresa un nombre para la nueva copia.',
     },
     editor: {
       newRecipeTitle: 'Nueva receta',
@@ -370,10 +506,28 @@ export const translations: Record<Language, TranslationDictionary> = {
       lockedBadge: 'Cálculo bloqueado',
       lockedTooltip:
         'Los valores nutricionales son estrictamente de solo lectura y se calculan automáticamente a partir de los ingredientes sin redondeo intermedio.',
+      servingModeLabel: 'Modo de porción',
+      modeByWeight: 'Por peso (g)',
+      modeByFraction: 'Por fracción (1/N)',
+      fractionCustomLabel: 'Otro N',
+      fractionCustomInvalid: 'Ingresa un número entero mayor o igual a 1.',
+      fractionOfBatch: 'de la receta',
+      fractionServingSingular: 'porción',
+      fractionServingPlural: 'porciones',
+      fractionEstBakedLabel: 'peso horneado estimado',
+      fractionEstRawLabel: 'ref. peso crudo',
+      fractionRawMacrosNote:
+        'Los macros por fracción siguen siendo válidos asumiendo pérdida normal de humedad al hornear.',
+      applyFractionButton: 'Usar esta fracción como porción de la receta',
+      applyFractionApplied: 'Porción aplicada a la receta',
       servingSizeHeader: 'Tamaño de la porción',
       servingsPerContainer: 'Porciones por receta',
       weightBasisRaw: 'Base de cálculo: peso crudo total',
       weightBasisBaked: 'Base de cálculo: peso horneado final',
+      basisBadgeRaw: 'Base cruda',
+      basisBadgeBaked: 'Base horneada',
+      rawBasisWaterLossNote:
+        'Al hornear se evapora agua y se concentran los nutrientes por 100 g; ingresa el peso horneado final para una etiqueta regulatoria exacta por peso.',
       nutrientColumn: 'Nutriente',
       per100gColumn: 'Por 100 g',
       perServingColumn: 'Por porción',
@@ -385,6 +539,8 @@ export const translations: Record<Language, TranslationDictionary> = {
       nullWarningTitle: 'Aviso de datos incompletos (valores NULL)',
       nullWarningSummary:
         'Los valores faltantes nunca se convierten en 0. Algunos ingredientes no declaran los siguientes nutrientes:',
+      nullWarningSupplierClarification:
+        'Grasas saturadas, grasas trans, azúcares añadidos y colesterol son campos opcionales de proveedores comerciales (Despensa de Insumos), por lo que N/D no significa que la importación del catálogo TCA haya fallado.',
       nullWarningPartialTag: 'Suma parcial',
       nullWarningAllMissingTag: 'Sin datos',
       nullWarningMissingList: 'Faltante en',
@@ -565,26 +721,88 @@ export const translations: Record<Language, TranslationDictionary> = {
       tcaCatalog: 'TCA Catalog',
       yieldWaste: 'Yield & Waste',
       recipeScaling: 'Recipe Scaling',
+      recipeScalingBadge: 'In My Recipes',
+      recipeScalingTooltip: 'Available when opening any recipe in My Recipes',
       inventoryOrders: 'Inventory & Orders',
       whatsappCenter: 'WhatsApp Center',
       tcaFooterNote: 'Official Venezuela INN base',
     },
     recipes: {
       title: 'My Recipes',
-      subtitle: 'Manage your pastry formulations and calculate exact nutritional values.',
+      subtitle: 'Your pastry formulation vault for batch scaling and exact nutrition calculations.',
       newRecipe: 'New recipe',
       searchPlaceholder: 'Search recipes by name or description...',
       emptyTitle: 'No saved recipes yet',
       emptySubtitle:
         'Create your first formulation using ingredients from Venezuela’s TCA catalog or your supplier pantry.',
       emptyAction: 'Create first recipe',
+      emptySearchTitle: 'No matching recipes found',
+      emptySearchSubtitle: 'Try a different search term or create a new recipe.',
       rawWeight: 'Raw weight',
       bakedWeight: 'Baked weight',
       servingInfo: 'Serving',
       updatedAt: 'Updated',
       deleteConfirm: 'Permanently delete this recipe? This action cannot be undone.',
-      openEditor: 'Open editor',
+      openEditor: 'Edit',
+      openAndScale: 'Open & Scale',
+      duplicate: 'Duplicate',
+      duplicating: 'Duplicating...',
+      duplicateSuffix: 'Copy',
+      duplicateSuccess: 'Recipe copy created in your vault.',
+      ingredientSingular: 'ingredient',
+      ingredientPlural: 'ingredients',
       countLabel: 'recipes',
+    },
+    scaling: {
+      previewBadge: 'Non-destructive preview',
+      nonDestructiveNote:
+        'Scaling never overwrites your master recipe in Supabase. Use "Save as New Copy" to persist a scaled batch.',
+      saveAsNewCopy: 'Save as New Copy',
+      baseWeightChip: 'Base weight',
+      scaledWeightChip: 'Scaled batch',
+      bakedWeightChip: 'Baked weight',
+      tempUnchangedNote: 'Oven temperature stays unchanged when scaling.',
+      controlsTitle: 'Anchor-ingredient scaling',
+      anchorLabel: 'Anchor ingredient (100%)',
+      anchorBaseLabel: 'Base',
+      targetWeightLabel: 'Target anchor weight (g)',
+      targetWeightPlaceholder: 'e.g. 500',
+      quickMultipliersLabel: 'Quick multipliers',
+      scaleFactorLabel: 'Scale factor',
+      resetToOneX: 'Reset to 1×',
+      validationTargetPositive: 'Enter a target weight greater than 0 g to scale.',
+      ingredientsHeading: 'Batch ingredients',
+      bakersPercentToggle: "Baker's %",
+      checklistToggle: 'Production checklist',
+      checklistProgress: 'weighed',
+      clearChecks: 'Clear checks',
+      anchorBadge: 'Anchor · 100%',
+      colIngredient: 'Ingredient',
+      colBase: 'Base (g)',
+      colScaled: 'Scaled (g)',
+      colDiff: 'Diff (+/- g)',
+      colBakersPercent: "Baker's %",
+      eggTipTitle: 'Pastry weighing tip for eggs',
+      eggTipBody:
+        'When scaling egg-based ingredients (whole egg, yolk, or white), weigh beaten/measured eggs in grams rather than rounding whole eggs blindly to preserve exact hydration.',
+      noIngredientsTitle: 'This recipe has no ingredients yet',
+      noIngredientsSubtitle:
+        'Open the editor to add ingredients from the TCA catalog or your pantry before scaling.',
+      editToAddIngredients: 'Open editor',
+      nutritionInvariantNote:
+        'Nutrition values per 100 g remain mathematically invariant when scaling a recipe proportionally.',
+      saveCopyModalTitle: 'Save scaled batch as new recipe copy',
+      saveCopyModalSubtitle:
+        'Creates an independent recipe with the scaled gram quantities without modifying the original.',
+      saveCopyNameLabel: 'New recipe copy name',
+      saveCopySummaryWeight: 'Scaled raw weight',
+      saveCopySummaryBaked: 'Scaled baked weight',
+      saveCopySummaryTemp: 'Oven temperature (unchanged)',
+      saveCopySubmit: 'Save new copy',
+      saveCopySaving: 'Saving copy...',
+      saveCopySuccess: 'New scaled recipe copy saved.',
+      openNewCopy: 'Open new copy',
+      validationCopyNameRequired: 'Please enter a name for the new recipe copy.',
     },
     editor: {
       newRecipeTitle: 'New recipe',
@@ -637,10 +855,28 @@ export const translations: Record<Language, TranslationDictionary> = {
       lockedBadge: 'Locked calculation',
       lockedTooltip:
         'Nutritional values are strictly read-only and calculated directly from unrounded ingredient sums.',
+      servingModeLabel: 'Serving mode',
+      modeByWeight: 'By weight (g)',
+      modeByFraction: 'By batch fraction (1/N)',
+      fractionCustomLabel: 'Custom N',
+      fractionCustomInvalid: 'Enter a whole number greater than or equal to 1.',
+      fractionOfBatch: 'of batch',
+      fractionServingSingular: 'serving',
+      fractionServingPlural: 'servings',
+      fractionEstBakedLabel: 'estimated baked weight',
+      fractionEstRawLabel: 'raw weight ref.',
+      fractionRawMacrosNote:
+        'Macros per fraction remain valid assuming normal baking moisture loss.',
+      applyFractionButton: 'Use this fraction as recipe serving',
+      applyFractionApplied: 'Serving updated on recipe',
       servingSizeHeader: 'Serving size',
       servingsPerContainer: 'Servings per recipe',
       weightBasisRaw: 'Calculation basis: total raw weight',
       weightBasisBaked: 'Calculation basis: final baked weight',
+      basisBadgeRaw: 'Raw weight basis',
+      basisBadgeBaked: 'Baked weight basis',
+      rawBasisWaterLossNote:
+        'Baking evaporates water and concentrates nutrients per 100 g; enter the final baked weight for an exact regulatory label by weight.',
       nutrientColumn: 'Nutrient',
       per100gColumn: 'Per 100 g',
       perServingColumn: 'Per serving',
@@ -652,6 +888,8 @@ export const translations: Record<Language, TranslationDictionary> = {
       nullWarningTitle: 'Incomplete data notice (NULL values)',
       nullWarningSummary:
         'Missing values are never converted to 0. One or more ingredients do not report the following nutrients:',
+      nullWarningSupplierClarification:
+        'Saturated fat, trans fat, added sugars, and cholesterol are optional commercial supplier fields (Ingredient Pantry), so N/A does not mean the TCA catalog import failed.',
       nullWarningPartialTag: 'Partial sum',
       nullWarningAllMissingTag: 'No data',
       nullWarningMissingList: 'Missing in',

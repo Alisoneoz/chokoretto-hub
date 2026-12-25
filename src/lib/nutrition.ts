@@ -350,3 +350,64 @@ export function convertPerServingToPer100g(
   const raw = (perServingValue / servingSizeG) * 100;
   return Math.round((raw + Number.EPSILON) * 10000) / 10000;
 }
+
+export type ServingPreviewMode = 'weight' | 'fraction';
+
+/**
+ * Common pastry batch division presets (1/N slices or portions).
+ */
+export const BATCH_FRACTION_PRESETS = [2, 4, 6, 8, 10, 12, 16] as const;
+
+/**
+ * Computes exact unrounded nutrient amount for a 1/N batch fraction directly from
+ * the unrounded whole-batch total (totalBatch / N).
+ * Independent of baking moisture evaporation; preserves NULL strictly (never coerces to 0).
+ */
+export function calculatePerBatchFraction(
+  totalBatch: number | null,
+  divisor: number
+): number | null {
+  if (totalBatch === null || !Number.isFinite(totalBatch)) {
+    return null;
+  }
+  if (!Number.isInteger(divisor) || divisor < 1) {
+    return null;
+  }
+  return totalBatch / divisor;
+}
+
+/**
+ * Computes the estimated weight of a single 1/N slice and labels its basis:
+ * uses final baked weight when provided, otherwise falls back to raw total weight reference.
+ */
+export function computeEstimatedFractionWeight(
+  result: Pick<RecipeNutritionResult, 'rawWeightG' | 'bakedWeightG' | 'isBakedAdjusted'>,
+  divisor: number
+): { grams: number; basis: 'baked' | 'raw' } | null {
+  if (!Number.isInteger(divisor) || divisor < 1) {
+    return null;
+  }
+  if (result.isBakedAdjusted && result.bakedWeightG !== null && result.bakedWeightG > 0) {
+    return {
+      grams: result.bakedWeightG / divisor,
+      basis: 'baked',
+    };
+  }
+  if (Number.isFinite(result.rawWeightG) && result.rawWeightG > 0) {
+    return {
+      grams: result.rawWeightG / divisor,
+      basis: 'raw',
+    };
+  }
+  return null;
+}
+
+/**
+ * Rounds an estimated fraction weight cleanly (up to 1 decimal place) when applying
+ * a batch fraction to a recipe's saved serving weight field.
+ */
+export function roundSuggestedServingGrams(grams: number): number {
+  if (!Number.isFinite(grams) || grams <= 0) return 100;
+  const rounded = Math.round((grams + Number.EPSILON) * 10) / 10;
+  return rounded > 0 ? rounded : 0.1;
+}

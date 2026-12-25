@@ -42,7 +42,7 @@ import type {
   UnifiedIngredient,
 } from '../types/database';
 import { CustomIngredientModal } from './CustomIngredientModal';
-import { NutritionPreview } from './NutritionPreview';
+import { NutritionPreview, type ApplyFractionServingPayload } from './NutritionPreview';
 import { UnifiedIngredientSearch } from './UnifiedIngredientSearch';
 
 interface RecipeEditorProps {
@@ -50,7 +50,7 @@ interface RecipeEditorProps {
   recipe: Recipe | null;
   allIngredients: UnifiedIngredient[];
   onBack: () => void;
-  onSaved: (savedRecipe: Recipe) => void;
+  onSaved: (savedRecipe: Recipe, ingredientCount?: number) => void;
   onCustomIngredientCreated: (
     saved: CustomIngredient,
     unified: UnifiedIngredient
@@ -94,7 +94,7 @@ export function RecipeEditor({
     recipe?.nombre_porcion || (language === 'es' ? '1 porción' : '1 serving')
   );
   const [servingWeightInput, setServingWeightInput] = useState(
-    recipe?.peso_porcion_g ? String(recipe.peso_porcion_g) : '60'
+    recipe?.peso_porcion_g ? String(recipe.peso_porcion_g) : '100'
   );
 
   const [items, setItems] = useState<RecipeEditorItem[]>([]);
@@ -419,12 +419,18 @@ export function RecipeEditor({
       }
 
       setSavedBanner(true);
-      onSaved(savedRecipe);
+      onSaved(savedRecipe, items.length);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Error saving recipe');
     } finally {
       setSaving(false);
     }
+  }
+
+  function handleApplyFractionServing(payload: ApplyFractionServingPayload) {
+    setNombrePorcion(payload.suggestedServingName);
+    setServingWeightInput(String(payload.suggestedServingWeightG));
+    setSavedBanner(false);
   }
 
   return (
@@ -896,6 +902,7 @@ export function RecipeEditor({
             result={nutritionResult}
             recipeName={nombre}
             servingName={nombrePorcion}
+            onApplyFractionServing={handleApplyFractionServing}
           />
         </div>
       </div>
@@ -938,6 +945,7 @@ export function RecipeEditor({
               result={nutritionResult}
               recipeName={nombre}
               servingName={nombrePorcion}
+              onApplyFractionServing={handleApplyFractionServing}
             />
           </div>
         </div>

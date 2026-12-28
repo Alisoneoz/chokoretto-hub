@@ -12,7 +12,7 @@ This document is the living source of truth for **Chokoretto Hub**: verified pro
 
 - **Frontend:** React 19, TypeScript, Vite 6, Tailwind CSS v4, Lucide React
 - **Backend & Database:** Supabase (PostgreSQL, Auth, Row Level Security, Storage in Block C)
-- **Visual System:** Forest Green (`#1B4332`), Sage Green (`#2D6A4F`), Botanical Cream (`#F7F9F7`), White (`#FFFFFF`), Charcoal (`#1F2933`), Inter typography
+- **Visual System:** Forest Green (`#1B4332`), Sage Green (`#2D6A4F`), Soft Sage Tint (`#E7F0EA`), Warm Alabaster (`#F7F8F5`) with ambient botanical sage/mint gradient canvas, Crisp White (`#FFFFFF`), Charcoal (`#1F2933`), Inter typography (`>= 12px` strict floor — see [`docs/DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md))
 
 ---
 
@@ -67,20 +67,33 @@ This document is the living source of truth for **Chokoretto Hub**: verified pro
   - Optional per-recipe baking temperature input saved canonically to `recipes.temp_horno_c` (empty -> `NULL`), card badge with quick toggle/preview on `RecipesDashboard`, and graceful fallback notice if `temp_horno_c` has not yet been migrated in Supabase.
 
 ### Block B — Saved Recipes Vault & Anchor-Ingredient Scaling Calculator
-- **Status:** Implemented locally (pending manual testing and push; no new SQL migration required).
+- **Status:** Shipped (`f8497e1`) and live on Vercel.
 - **Scope:**
   - Pure scaling helper library (`src/lib/scaling.ts`) for scale factor computation, non-destructive unrounded item scaling, Baker's Percentage relative to anchor (`100%`), word-boundary discrete egg detection, and display formatters.
   - Upgraded Saved Recipes Vault (`src/components/RecipesDashboard.tsx`) with live search, ingredient counts, raw/baked weights, clickable `temp_horno_c` toggle, and quick actions (*Open & Scale*, *Edit*, *Duplicate*, *Delete*).
   - Non-destructive `RecipeDetailView` (`src/components/RecipeDetailView.tsx`) supporting anchor-ingredient scaling (defaulting to flour or heaviest ingredient), quick multipliers (`0.5×`, `1×`, `1.5×`, `2×`, `3×`), optional Baker's % column, discrete egg weighing tip, local production checklist with progress counter, **"Save as New Copy"** (preserving unchanged `temp_horno_c` and Block A migration fallback), and live invariant Nutrition Facts preview.
+
+### Block B.5 — Design System, Unified Forest Green Shell, Validated 3-Step Editor & 3-Tab Recipe Detail
+- **Status:** Shipped (ready for Vercel auto-deploy on push).
+- **Scope:**
+  - Permanent `docs/DESIGN_SYSTEM.md` rulebook enforcing a strict `>= 12px` typography floor (`0` uses of `text-[10px]` / `text-[11px]`), `min-h-[44px]` touch targets, crisp `rounded-2xl` white cards, and ambient botanical sage/mint radial gradient canvas (`.bg-botanical-canvas`).
+  - Unified application shell (`AppLayout`) pairing the permanent full-height Deep Forest Green (`#1B4332`) left sidebar (active modules only + `SidebarContextPortal` for Editor/Detail controls) with a permanently visible top utility navbar (breadcrumbs, streamlined `°C/°F` downward-opening converter, `ES | EN` toggle, and user account menu).
+  - Calm 3-step guided `RecipeEditor` (`1. Ingredients` → `2. Baking` → `3. Nutrition`) backed by `src/lib/recipeValidation.ts` (required-field cues, inline errors, step gating, honest validation-backed checkmarks, and honest Step 3 empty state).
+  - De-cluttered 3-tab `RecipeDetailView` (**Recipe**, **Scale Batch** with smart `1×` column hiding, and full-width **Nutrition** with 4 Hero KPI cards and collapsed-by-default amber `NULL` disclosure bar).
 
 ### Block C — Recipe Decoration Inspiration Gallery *(Next)*
 - Private Supabase Storage bucket `recipe-inspirations` with RLS policies scoped by `auth.uid()`.
 - Client-side HTML5 Canvas image compression prior to upload and short-lived **signed URLs** for rendering.
 - Optional clickable `external_url` field for Drive / Pinterest / Instagram / YouTube references (**never** embed Google Drive share links directly as `<img>` `src`).
 
+### Block D — Recipe Costing & Pricing Calculator (`Calculadora de Costos y Precios`) *(Planned)*
+- **Private per-user ingredient costs (Supabase RLS, never committed to public repo):** Store purchase price and package weight/size per ingredient (for both TCA-linked staple purchases and `custom_ingredients`) with automatic cost-per-gram normalization.
+- **Live recipe & scaled-batch costing:** Exact unrounded summation of ingredient costs across the batch and per serving, updating dynamically when scaling (`0.5×`, `2×`, anchor weight) and handling missing unit costs transparently (`N/D`, never silently coerced to `0`).
+- **Pricing & margin calculator:** Optional packaging/box cost, labor/overhead percentage, target profit margin/markup, suggested retail price per batch and per serving, and optional multi-currency reference (e.g. USD / VES exchange rate input).
+
 ### Later Phases *(Planned)*
 - **Advanced Nutrition Label Templates:** FDA, COVENIN 2952-1, and Minimalist formats with PNG/PDF export, custom bakery logo upload, and Vite dynamic code splitting to reduce main bundle size.
-- **Business Operations Modules:** Costing & Pricing, Yield & Waste (`Mermas y Rendimiento`), Inventory & Orders (`Inventario y Pedidos`), and WhatsApp Center (`Centro WhatsApp`).
+- **Business Operations Modules:** Yield & Waste (`Mermas y Rendimiento`), Inventory & Orders (`Inventario y Pedidos`), and WhatsApp Center (`Centro WhatsApp`).
 - **Platform Hardening:** Installable PWA support and re-enabling Supabase Auth **"Confirm email"** before opening public signups.
 
 ---
@@ -93,6 +106,7 @@ This document is the living source of truth for **Chokoretto Hub**: verified pro
 - **[2026-12] Graceful Unmigrated Column Fallback:** Recipe loading and saving detect missing-column Postgres/PostgREST errors (`42703` / `PGRST204`) when `temp_horno_c` is not yet applied in Supabase, retrying the save without `temp_horno_c` so core recipe workflows never break and showing a clear bilingual migration reminder.
 - **[2026-12] Non-Destructive Anchor Scaling & Invariant Properties:** Scaling operates strictly in local preview state (`RecipeDetailView`) using exact unrounded ratios from `src/lib/scaling.ts`, guaranteeing per-100 g nutrition invariance and keeping `temp_horno_c` strictly unchanged when saving a scaled copy (`roundPersistedGrams` caps persisted copy grams at 2 decimals).
 - **[2026-12] Dual Serving Mode (`g` vs `1/N` Batch Fraction) & Water-Loss Basis Clarity:** New recipes initialize serving weight (`peso_porcion_g`) to `100 g`. `NutritionPreview` provides a non-destructive toggle between **By weight (`g`)** and **By batch fraction (`1/N`)** (`1/2` through `1/16` plus custom integer `N >= 1`). Fraction nutrients are computed directly from `unroundedTotalBatch / N` with single-pass display rounding—remaining valid without `peso_horneado_final_g` because normal baking water evaporation does not remove macronutrients from a whole-batch fraction—while **Per 100 g** values explicitly display **Raw weight basis** (`Base cruda`) vs **Baked weight basis** (`Base horneada`) so bakers understand nutrient concentration when moisture evaporates.
+- **[2026-12] Design System, Unified Forest Green Sidebar + Persistent Top Utility Navbar, Real Editor Validation & 3-Tab Recipe Detail Workspace (`docs/DESIGN_SYSTEM.md`):** Established the permanent visual rulebook enforcing a strict `>= 12px` typography floor (`0` uses of `text-[10px]` / `text-[11px]`), `min-h-[44px]` touch targets, and subtle botanical sage/mint radial gradient canvas (`.bg-botanical-canvas`). Combined the grounding full-height Forest Green (`#1B4332`) left sidebar across all desktop views (active modules only, zero truncation, slide-over drawer on mobile) with a permanently visible top utility navbar (contextual breadcrumb left; streamlined `°C/°F` downward-opening converter, `ES | EN` toggle, and user account menu with discreet roadmap note right). Contextual controls for `RecipeEditor` and `RecipeDetailView` portal cleanly into the same `#1B4332` sidebar on desktop (`SidebarContextPortal`) and collapse to a 1-tap horizontal `#1B4332` pill capsule on mobile/tablet. Added pure validation helpers (`src/lib/recipeValidation.ts`) with required-field cues, inline errors, step gating on Continue/Save, honest validation-backed checkmarks, and an honest Step 3 empty state when ingredients are missing. Refactored `NutritionPreview` with 4 Hero KPI cards and a collapsed-by-default amber `NULL` disclosure bar, and redesigned `RecipeDetailView` into 3 single-focus sub-views (**Recipe**, **Scale Batch** with smart `1×` column hiding, and full-width **Nutrition**).
 - **[2026-12] Read-Only Official TCA & Patch Workflow:** Client writes to `tca_venezuela` remain revoked and blocked by RLS; any data corrections to the imported 652-row INN TCA table are applied manually in Supabase via SQL patches (`supabase/tca_corrections.sql`).
 
 ---

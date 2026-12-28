@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { AlertCircle, CheckCircle2, ChefHat } from 'lucide-react';
-import { AppLayout, type ActiveModule } from './components/AppLayout';
+import { AppLayout, type ActiveModule, type TopBarBreadcrumb } from './components/AppLayout';
 import { IngredientPantry } from './components/IngredientPantry';
 import { LoginScreen } from './components/LoginScreen';
 import { RecipeDetailView } from './components/RecipeDetailView';
@@ -234,8 +234,8 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
     }
   }
 
-  async function handleDeleteRecipe(recipe: Recipe) {
-    if (!supabase) return;
+  async function handleDeleteRecipe(recipe: Recipe): Promise<boolean> {
+    if (!supabase) return false;
     const { error } = await supabase
       .from('recipes')
       .delete()
@@ -244,7 +244,7 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
 
     if (error) {
       setDataError(error.message);
-      return;
+      return false;
     }
 
     setRecipes((prev) => prev.filter((r) => r.id !== recipe.id));
@@ -253,6 +253,7 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
       delete next[recipe.id];
       return next;
     });
+    return true;
   }
 
   function handleCustomIngredientSaved(saved: CustomIngredient) {
@@ -281,48 +282,68 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
     setCustomRows((prev) => prev.filter((c) => c.id !== ingredient.id));
   }
 
+  const topBarBreadcrumb: TopBarBreadcrumb | null =
+    activeModule === 'recipes' && recipesSubView === 'editor'
+      ? {
+          parentLabel: t.nav.myRecipes,
+          currentLabel: selectedRecipe?.nombre || t.editor.newRecipeTitle,
+          onBack: () => {
+            setRecipesSubView('vault');
+            setSelectedRecipe(null);
+          },
+        }
+      : activeModule === 'recipes' && recipesSubView === 'detail' && selectedRecipe
+        ? {
+            parentLabel: t.nav.myRecipes,
+            currentLabel: selectedRecipe.nombre,
+            onBack: () => {
+              setRecipesSubView('vault');
+              setSelectedRecipe(null);
+            },
+          }
+        : null;
+
   return (
     <AppLayout
       activeModule={activeModule}
       onSelectModule={handleSelectModule}
       userEmail={userEmail}
       onSignOut={handleSignOut}
+      breadcrumb={topBarBreadcrumb}
     >
       {dataError && (
-        <div
-          role="alert"
-          className="mb-6 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-        >
-          <div className="flex items-start gap-2.5">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-            <span>{dataError}</span>
+        <div role="alert" className="mb-6">
+          <div className="flex items-start justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+              <span>{dataError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadWorkspaceData()}
+              className="shrink-0 rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-900 hover:bg-red-200 cursor-pointer"
+            >
+              {t.common.loading.replace('...', '')}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => void loadWorkspaceData()}
-            className="shrink-0 rounded-lg bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-900 hover:bg-red-200 cursor-pointer"
-          >
-            {t.common.loading.replace('...', '')}
-          </button>
         </div>
       )}
 
       {workspaceNotice && (
-        <div
-          role="status"
-          className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-[#B7E4C7] bg-[#E9F2ED] px-4 py-3 text-sm text-[#1B4332]"
-        >
-          <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2D6A4F]" />
-            <span>{workspaceNotice}</span>
+        <div role="status" className="mb-6">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#B7E4C7] bg-[#E7F0EA] px-4 py-3 text-sm text-[#1B4332]">
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2D6A4F]" />
+              <span>{workspaceNotice}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setWorkspaceNotice(null)}
+              className="text-xs font-semibold text-[#2D6A4F] hover:text-[#1B4332] cursor-pointer"
+            >
+              {t.common.close}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setWorkspaceNotice(null)}
-            className="text-xs font-semibold text-[#2D6A4F] hover:text-[#1B4332] cursor-pointer"
-          >
-            {t.common.close}
-          </button>
         </div>
       )}
 
@@ -353,6 +374,15 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
             setSelectedRecipe(recipe);
             setRecipesSubView('editor');
           }}
+          onDuplicateRecipe={handleDuplicateRecipe}
+          onDeleteRecipe={async (target) => {
+            const deleted = await handleDeleteRecipe(target);
+            if (deleted) {
+              setRecipesSubView('vault');
+              setSelectedRecipe(null);
+            }
+            return deleted;
+          }}
           onCopyCreated={(newRecipe, count) => upsertLocalRecipe(newRecipe, count)}
           onOpenRecipe={(nextRecipe) => {
             setSelectedRecipe(nextRecipe);
@@ -380,7 +410,9 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
             setRecipesSubView('editor');
           }}
           onDuplicateRecipe={handleDuplicateRecipe}
-          onDeleteRecipe={handleDeleteRecipe}
+          onDeleteRecipe={async (target) => {
+            await handleDeleteRecipe(target);
+          }}
         />
       ) : activeModule === 'pantry' ? (
         <IngredientPantry
@@ -432,7 +464,7 @@ export function App() {
       {!isSupabaseConfigured ? (
         <SetupScreen />
       ) : !authReady ? (
-        <div className="flex min-h-screen items-center justify-center bg-[#F7F9F7]">
+        <div className="bg-botanical-canvas flex min-h-screen items-center justify-center">
           <div className="flex flex-col items-center gap-3">
             <div className="flex h-12 w-12 animate-pulse items-center justify-center rounded-2xl bg-[#1B4332] text-white">
               <ChefHat className="h-6 w-6" />

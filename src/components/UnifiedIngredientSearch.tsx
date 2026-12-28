@@ -13,7 +13,8 @@ interface UnifiedIngredientSearchProps {
 
 /**
  * Unified instant search bar querying both `tca_venezuela` and `custom_ingredients`.
- * Includes a direct trigger to quick-add a commercial supplier ingredient.
+ * Keeps TCA INN codes visible inside dropdown results so similar foods remain
+ * unambiguously distinguishable while keeping the active recipe list calm.
  */
 export function UnifiedIngredientSearch({
   ingredients,
@@ -38,7 +39,6 @@ export function UnifiedIngredientSearch({
   const filtered = useMemo(() => {
     const q = normalizeSearchText(query);
     if (!q) {
-      // Show custom ingredients first then starter TCA rows when focused with empty query
       return ingredients.slice(0, 12);
     }
 
@@ -61,9 +61,9 @@ export function UnifiedIngredientSearch({
 
   return (
     <div ref={containerRef} className="relative">
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-col gap-2.5 sm:flex-row">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7B8794]" />
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7B8794]" />
           <input
             type="text"
             value={query}
@@ -73,16 +73,16 @@ export function UnifiedIngredientSearch({
               setIsOpen(true);
             }}
             placeholder={t.editor.searchIngredientsPlaceholder}
-            className="w-full rounded-xl border border-[#D4DFD8] bg-white py-2.5 pl-10 pr-9 text-sm text-[#1F2933] placeholder:text-[#9AA5B1] focus:border-[#2D6A4F] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/20"
+            className="min-h-[46px] w-full rounded-xl border border-[#D6DFD8] bg-white py-2.5 pl-11 pr-10 text-sm sm:text-base text-[#1F2933] placeholder:text-[#9AA5B1] focus:border-[#2D6A4F] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/20"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
               aria-label={t.common.close}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#7B8794] hover:bg-[#F7F9F7] hover:text-[#1F2933] cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#7B8794] hover:bg-[#F3F5F1] hover:text-[#1F2933] cursor-pointer"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-4 w-4" />
             </button>
           )}
         </div>
@@ -93,7 +93,7 @@ export function UnifiedIngredientSearch({
             setIsOpen(false);
             onRequestQuickAdd(query.trim());
           }}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#2D6A4F] bg-[#E9F2ED] px-3.5 py-2.5 text-xs font-semibold text-[#1B4332] transition-colors hover:bg-[#D8EAE0] cursor-pointer"
+          className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#2D6A4F]/40 bg-[#E7F0EA] px-4 py-2.5 text-sm font-semibold text-[#1B4332] transition-colors hover:bg-[#D7E8DD] cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           <span>{t.editor.quickAddCustomButton.replace(/^\+\s*/, '')}</span>
@@ -102,24 +102,24 @@ export function UnifiedIngredientSearch({
 
       {/* Instant dropdown results */}
       {isOpen && (
-        <div className="absolute left-0 right-0 z-30 mt-1.5 max-h-72 overflow-y-auto rounded-xl border border-[#D4DFD8] bg-white shadow-lg">
+        <div className="absolute left-0 right-0 z-30 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-[#D6DFD8] bg-white shadow-xl">
           {filtered.length === 0 ? (
-            <div className="p-4 text-center">
-              <p className="text-sm text-[#616E7C]">{t.editor.searchNoResults}</p>
+            <div className="p-5 text-center">
+              <p className="text-sm text-[#52606D]">{t.editor.searchNoResults}</p>
               <button
                 type="button"
                 onClick={() => {
                   setIsOpen(false);
                   onRequestQuickAdd(query.trim());
                 }}
-                className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#143326] cursor-pointer"
+                className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#143326] cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 {t.editor.quickAddCustomButton}
               </button>
             </div>
           ) : (
-            <ul className="divide-y divide-[#EDF2EE]">
+            <ul className="divide-y divide-[#EDF1EC]">
               {filtered.map((item) => {
                 const displayName = getIngredientDisplayName(item, language);
                 const kcal = formatNutrientDisplay(
@@ -134,33 +134,35 @@ export function UnifiedIngredientSearch({
                     <button
                       type="button"
                       onClick={() => handleSelectItem(item)}
-                      className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-[#F7F9F7] cursor-pointer"
+                      className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F7F8F5] cursor-pointer"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-medium text-[#1F2933]">
+                          <span className="truncate text-sm font-semibold text-[#1F2933]">
                             {displayName}
                           </span>
                         </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[#616E7C]">
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#616E7C]">
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                               isTca
-                                ? 'bg-[#E9F2ED] text-[#2D6A4F]'
-                                : 'bg-amber-50 text-amber-800 border border-amber-200/70'
+                                ? 'bg-[#E7F0EA] text-[#2D6A4F]'
+                                : 'border border-amber-200/80 bg-amber-50 text-amber-900'
                             }`}
                           >
                             {isTca ? (
-                              <BookOpen className="h-2.5 w-2.5" />
+                              <BookOpen className="h-3 w-3" />
                             ) : (
-                              <Package className="h-2.5 w-2.5" />
+                              <Package className="h-3 w-3" />
                             )}
                             {isTca
-                              ? `${t.common.tcaSource}${item.codigo_inn ? ` #${item.codigo_inn}` : ''}`
+                              ? `${t.common.tcaSource}${
+                                  item.codigo_inn ? ` #${item.codigo_inn}` : ''
+                                }`
                               : t.common.customSource}
                           </span>
                           {item.marca_proveedor && (
-                            <span className="truncate text-[11px] text-[#616E7C]">
+                            <span className="truncate text-xs text-[#616E7C]">
                               {item.marca_proveedor}
                             </span>
                           )}
@@ -168,10 +170,10 @@ export function UnifiedIngredientSearch({
                       </div>
 
                       <div className="shrink-0 text-right">
-                        <span className="block font-mono text-xs font-semibold text-[#1B4332]">
+                        <span className="block font-mono text-xs font-semibold tabular-nums text-[#1B4332]">
                           {kcal !== null ? `${kcal} kcal` : t.common.noData}
                         </span>
-                        <span className="block text-[10px] text-[#7B8794]">
+                        <span className="block text-xs text-[#616E7C]">
                           {t.common.per100g}
                         </span>
                       </div>

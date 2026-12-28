@@ -202,7 +202,7 @@ export function CustomIngredientModal({
           className="flex items-center justify-between text-xs font-medium text-[#1F2933]"
         >
           <span>{t.nutrients[key]}</span>
-          <span className="text-[11px] font-normal text-[#7B8794]">{unit}</span>
+          <span className="text-xs font-normal text-[#616E7C]">{unit}</span>
         </label>
         <input
           id={`custom-${key}`}
@@ -218,10 +218,10 @@ export function CustomIngredientModal({
             }))
           }
           placeholder="—"
-          className="mt-1 w-full rounded-lg border border-[#D4DFD8] bg-white px-3 py-2 text-sm text-[#1F2933] placeholder:text-[#9AA5B1] focus:border-[#2D6A4F] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/20"
+          className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6DFD8] bg-white px-3.5 py-2 text-sm tabular-nums text-[#1F2933] placeholder:text-[#9AA5B1] focus:border-[#2D6A4F] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/20"
         />
         {isConverterActive && values[key].trim() !== '' && (
-          <p className="mt-1 text-[11px] font-medium text-[#2D6A4F]">
+          <p className="mt-1 text-xs font-medium tabular-nums text-[#2D6A4F]">
             {t.pantry.convertedPreviewLabel}:{' '}
             {converted !== null
               ? `${formatNumberDisplay(converted, 2, language)} ${unit}`

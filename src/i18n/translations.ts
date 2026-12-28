@@ -64,6 +64,7 @@ export interface TranslationDictionary {
     roadmapSection: string;
     myRecipes: string;
     ingredientPantry: string;
+    pantryShort: string;
     tcaCatalog: string;
     yieldWaste: string;
     recipeScaling: string;
@@ -72,6 +73,9 @@ export interface TranslationDictionary {
     inventoryOrders: string;
     whatsappCenter: string;
     tcaFooterNote: string;
+    accountMenuLabel: string;
+    roadmapMenuTitle: string;
+    roadmapMenuNote: string;
   };
   recipes: {
     title: string;
@@ -143,6 +147,16 @@ export interface TranslationDictionary {
     saveCopySuccess: string;
     openNewCopy: string;
     validationCopyNameRequired: string;
+    tabRecipe: string;
+    tabScale: string;
+    tabNutrition: string;
+    activeScaleChip: string;
+    showingScaledBanner: string;
+    scaledNutritionBanner: string;
+    returnToOneX: string;
+    controlsHelperConcise: string;
+    targetWeightShortLabel: string;
+    colBaseWeight: string;
   };
   editor: {
     newRecipeTitle: string;
@@ -186,6 +200,41 @@ export interface TranslationDictionary {
     validationBakedWeight: string;
     duplicateIngredientNotice: string;
     addedIngredientToast: string;
+    step1Pill: string;
+    step2Pill: string;
+    step3Pill: string;
+    stepOfTotal: string;
+    step1Heading: string;
+    step1Subtitle: string;
+    step2Heading: string;
+    step2Subtitle: string;
+    step3Heading: string;
+    continueToBaking: string;
+    backToIngredients: string;
+    viewNutritionSummary: string;
+    backToBaking: string;
+    addNotesToggle: string;
+    hideNotesToggle: string;
+    showTechnicalCodes: string;
+    hideTechnicalCodes: string;
+    divideCardTitle: string;
+    yieldApproxPrefix: string;
+    servingSizeFieldLabel: string;
+    servingSizeDefaultHelper: string;
+    servingNameFieldLabel: string;
+    servingNameHelper: string;
+    ovenCardTitle: string;
+    rawWeightShortLabel: string;
+    rawWeightCalculatedFrom: string;
+    bakedWeightFieldLabel: string;
+    bakedWeightShortHelper: string;
+    ovenTempFieldLabel: string;
+    untitledRecipe: string;
+    incompleteFieldsHint: string;
+    validationIngredientRequired: string;
+    validationQuantityPositive: string;
+    step3EmptyHeading: string;
+    goToIngredientsCta: string;
   };
   preview: {
     title: string;
@@ -227,6 +276,21 @@ export interface TranslationDictionary {
     nullWarningMissingList: string;
     integrityFooter: string;
     coveninReferenceNote: string;
+    detailCardTitle: string;
+    caloriesHeroLabel: string;
+    proteinHeroLabel: string;
+    fatHeroLabel: string;
+    carbsHeroLabel: string;
+    yieldsLabel: string;
+    basisShortLabel: string;
+    mathInfoToggle: string;
+    nullBarSingular: string;
+    nullBarPlural: string;
+    nullBarOptionalSingular: string;
+    nullBarOptionalPlural: string;
+    nullBarViewDetail: string;
+    nullBarHideDetail: string;
+    sourceFooter: string;
   };
   pantry: {
     title: string;
@@ -369,6 +433,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       roadmapSection: 'Próximas Fases',
       myRecipes: 'Mis Recetas',
       ingredientPantry: 'Despensa de Insumos',
+      pantryShort: 'Despensa',
       tcaCatalog: 'Catálogo TCA',
       yieldWaste: 'Mermas y Rendimiento',
       recipeScaling: 'Escalado de Recetas',
@@ -377,6 +442,9 @@ export const translations: Record<Language, TranslationDictionary> = {
       inventoryOrders: 'Inventario y Pedidos',
       whatsappCenter: 'Centro WhatsApp',
       tcaFooterNote: 'Base oficial INN Venezuela',
+      accountMenuLabel: 'Menú de cuenta',
+      roadmapMenuTitle: 'Próximamente en Chokoretto Hub',
+      roadmapMenuNote: 'Costos y precios, Mermas y rendimiento, Inventario y etiquetas exportables.',
     },
     recipes: {
       title: 'Mis Recetas',
@@ -454,6 +522,17 @@ export const translations: Record<Language, TranslationDictionary> = {
       saveCopySuccess: 'Nueva copia guardada correctamente.',
       openNewCopy: 'Abrir nueva copia',
       validationCopyNameRequired: 'Ingresa un nombre para la nueva copia.',
+      tabRecipe: 'Receta',
+      tabScale: 'Escalar lote',
+      tabNutrition: 'Nutrición',
+      activeScaleChip: 'Escala activa',
+      showingScaledBanner: 'Mostrando lote escalado',
+      scaledNutritionBanner: 'Cálculo del lote escalado',
+      returnToOneX: 'Volver a 1×',
+      controlsHelperConcise:
+        'Vista previa no destructiva: tu receta maestra no cambia y la temperatura del horno se mantiene igual al escalar.',
+      targetWeightShortLabel: 'Peso objetivo (g)',
+      colBaseWeight: 'Peso base (g)',
     },
     editor: {
       newRecipeTitle: 'Nueva receta',
@@ -483,7 +562,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       servingWeightTooltip: 'Peso en gramos de una porción individual del producto final.',
       servingsYieldSummary: 'porciones por lote',
       ingredientsSectionTitle: 'Ingredientes de la receta',
-      searchIngredientsPlaceholder: 'Buscar en TCA Venezuela o Despensa de Insumos...',
+      searchIngredientsPlaceholder: 'Buscar en TCA o Despensa...',
       searchNoResults: 'No se encontraron ingredientes con ese término.',
       quickAddCustomButton: '+ Insumo de proveedor',
       emptyIngredientsTitle: 'Agrega tu primer ingrediente',
@@ -499,6 +578,42 @@ export const translations: Record<Language, TranslationDictionary> = {
       validationBakedWeight: 'El peso horneado final debe ser mayor a 0 g o dejarse vacío.',
       duplicateIngredientNotice: 'Este ingrediente ya está en la receta; puedes ajustar sus gramos abajo.',
       addedIngredientToast: 'Ingrediente agregado',
+      step1Pill: '1. Ingredientes',
+      step2Pill: '2. Horneado',
+      step3Pill: '3. Nutrición',
+      stepOfTotal: 'de 3',
+      step1Heading: '¿Qué vas a preparar hoy?',
+      step1Subtitle: 'Escribe el nombre de tu receta y agrega los ingredientes con su peso en gramos.',
+      step2Heading: 'Horneado y porciones',
+      step2Subtitle:
+        'Indica el tamaño de cada porción y la temperatura de tu horno. Los campos opcionales pueden quedar vacíos.',
+      step3Heading: 'Resumen nutricional listo',
+      continueToBaking: 'Continuar a Horneado',
+      backToIngredients: 'Volver a Ingredientes',
+      viewNutritionSummary: 'Ver resumen nutricional',
+      backToBaking: 'Volver a Horneado',
+      addNotesToggle: '+ Agregar descripción o notas (opcional)',
+      hideNotesToggle: 'Ocultar notas',
+      showTechnicalCodes: 'Mostrar códigos técnicos',
+      hideTechnicalCodes: 'Ocultar códigos técnicos',
+      divideCardTitle: '¿Cómo se divide esta receta?',
+      yieldApproxPrefix: 'Salen aprox.',
+      servingSizeFieldLabel: 'Tamaño de cada porción',
+      servingSizeDefaultHelper: 'Por defecto usamos 100 g para comparar fácil',
+      servingNameFieldLabel: 'Nombre casero (opcional)',
+      servingNameHelper: 'Te ayuda a identificar la porción en cocina',
+      ovenCardTitle: 'Horno y rendimiento',
+      rawWeightShortLabel: 'Peso crudo total',
+      rawWeightCalculatedFrom: 'Calculado con tus',
+      bakedWeightFieldLabel: 'Peso ya horneado (opcional)',
+      bakedWeightShortHelper: 'Si lo pesas al salir del horno, ajusta las calorías',
+      ovenTempFieldLabel: 'Temperatura del horno',
+      untitledRecipe: 'Receta sin nombre',
+      incompleteFieldsHint: 'Completa los campos obligatorios para guardar.',
+      validationIngredientRequired: 'Agrega al menos 1 ingrediente con su peso en gramos.',
+      validationQuantityPositive: 'Ingresa una cantidad mayor a 0 g.',
+      step3EmptyHeading: 'Faltan ingredientes para calcular',
+      goToIngredientsCta: '← Ir a Ingredientes',
     },
     preview: {
       title: 'Información Nutricional',
@@ -535,7 +650,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       optionalSectionHeader: 'Nutrientes opcionales (Proveedores)',
       emptyStateTitle: 'Sin datos para calcular',
       emptyStateSubtitle:
-        'Agrega ingredientes con sus gramos en el panel izquierdo para ver los valores nutricionales en tiempo real.',
+        'Agrega ingredientes con sus gramos para ver los valores nutricionales en tiempo real.',
       nullWarningTitle: 'Aviso de datos incompletos (valores NULL)',
       nullWarningSummary:
         'Los valores faltantes nunca se convierten en 0. Algunos ingredientes no declaran los siguientes nutrientes:',
@@ -547,6 +662,21 @@ export const translations: Record<Language, TranslationDictionary> = {
       integrityFooter:
         'Sumatoria exacta sin redondeo intermedio; redondeo aplicado una sola vez al valor final mostrado.',
       coveninReferenceNote: 'Fuente: TCA INN Venezuela + Etiquetas de proveedores locales.',
+      detailCardTitle: 'Detalle adicional',
+      caloriesHeroLabel: 'Calorías',
+      proteinHeroLabel: 'Proteínas',
+      fatHeroLabel: 'Grasas totales',
+      carbsHeroLabel: 'Carbohidratos',
+      yieldsLabel: 'Rinde',
+      basisShortLabel: 'Base',
+      mathInfoToggle: 'Cómo calculamos',
+      nullBarSingular: 'nutriente sin datos completos',
+      nullBarPlural: 'nutrientes sin datos completos',
+      nullBarOptionalSingular: 'nutriente opcional sin datos',
+      nullBarOptionalPlural: 'nutrientes opcionales sin datos',
+      nullBarViewDetail: 'Ver detalle',
+      nullBarHideDetail: 'Ocultar detalle',
+      sourceFooter: 'Fuente: Base oficial TCA INN Venezuela + Etiquetas de proveedores.',
     },
     pantry: {
       title: 'Despensa de Insumos',
@@ -718,6 +848,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       roadmapSection: 'Upcoming Phases',
       myRecipes: 'My Recipes',
       ingredientPantry: 'Ingredient Pantry',
+      pantryShort: 'Pantry',
       tcaCatalog: 'TCA Catalog',
       yieldWaste: 'Yield & Waste',
       recipeScaling: 'Recipe Scaling',
@@ -726,6 +857,9 @@ export const translations: Record<Language, TranslationDictionary> = {
       inventoryOrders: 'Inventory & Orders',
       whatsappCenter: 'WhatsApp Center',
       tcaFooterNote: 'Official Venezuela INN base',
+      accountMenuLabel: 'Account menu',
+      roadmapMenuTitle: 'Coming soon to Chokoretto Hub',
+      roadmapMenuNote: 'Costing & pricing, Yield & waste, Inventory, and exportable labels.',
     },
     recipes: {
       title: 'My Recipes',
@@ -803,6 +937,17 @@ export const translations: Record<Language, TranslationDictionary> = {
       saveCopySuccess: 'New scaled recipe copy saved.',
       openNewCopy: 'Open new copy',
       validationCopyNameRequired: 'Please enter a name for the new recipe copy.',
+      tabRecipe: 'Recipe',
+      tabScale: 'Scale Batch',
+      tabNutrition: 'Nutrition',
+      activeScaleChip: 'Active scale',
+      showingScaledBanner: 'Showing scaled batch',
+      scaledNutritionBanner: 'Nutrition for scaled batch',
+      returnToOneX: 'Back to 1×',
+      controlsHelperConcise:
+        'Non-destructive preview: your master recipe stays untouched and oven temperature never scales.',
+      targetWeightShortLabel: 'Target weight (g)',
+      colBaseWeight: 'Base weight (g)',
     },
     editor: {
       newRecipeTitle: 'New recipe',
@@ -832,7 +977,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       servingWeightTooltip: 'Weight in grams of a single serving of the final product.',
       servingsYieldSummary: 'servings per batch',
       ingredientsSectionTitle: 'Recipe ingredients',
-      searchIngredientsPlaceholder: 'Search Venezuela TCA or Ingredient Pantry...',
+      searchIngredientsPlaceholder: 'Search TCA or Pantry...',
       searchNoResults: 'No ingredients matched that search.',
       quickAddCustomButton: '+ Supplier ingredient',
       emptyIngredientsTitle: 'Add your first ingredient',
@@ -848,6 +993,42 @@ export const translations: Record<Language, TranslationDictionary> = {
       validationBakedWeight: 'Final baked weight must be greater than 0 g or left empty.',
       duplicateIngredientNotice: 'This ingredient is already in the recipe; adjust its grams below.',
       addedIngredientToast: 'Ingredient added',
+      step1Pill: '1. Ingredients',
+      step2Pill: '2. Baking',
+      step3Pill: '3. Nutrition',
+      stepOfTotal: 'of 3',
+      step1Heading: 'What are you baking today?',
+      step1Subtitle: 'Enter your recipe name and add ingredients with their weight in grams.',
+      step2Heading: 'Baking & servings',
+      step2Subtitle:
+        'Set each serving size and your oven temperature. Optional fields can be left blank.',
+      step3Heading: 'Nutrition summary ready',
+      continueToBaking: 'Continue to Baking',
+      backToIngredients: 'Back to Ingredients',
+      viewNutritionSummary: 'View nutrition summary',
+      backToBaking: 'Back to Baking',
+      addNotesToggle: '+ Add description or notes (optional)',
+      hideNotesToggle: 'Hide notes',
+      showTechnicalCodes: 'Show technical codes',
+      hideTechnicalCodes: 'Hide technical codes',
+      divideCardTitle: 'How is this recipe portioned?',
+      yieldApproxPrefix: 'Yields approx.',
+      servingSizeFieldLabel: 'Serving size',
+      servingSizeDefaultHelper: 'Defaults to 100 g for easy comparison',
+      servingNameFieldLabel: 'Household name (optional)',
+      servingNameHelper: 'Helps identify each serving in the kitchen',
+      ovenCardTitle: 'Oven & yield',
+      rawWeightShortLabel: 'Total raw weight',
+      rawWeightCalculatedFrom: 'Calculated from your',
+      bakedWeightFieldLabel: 'Final baked weight (optional)',
+      bakedWeightShortHelper: 'Weighing after baking adjusts calories per 100 g',
+      ovenTempFieldLabel: 'Oven temperature',
+      untitledRecipe: 'Untitled recipe',
+      incompleteFieldsHint: 'Complete required fields to save.',
+      validationIngredientRequired: 'Add at least 1 ingredient with its weight in grams.',
+      validationQuantityPositive: 'Enter an amount greater than 0 g.',
+      step3EmptyHeading: 'Ingredients needed to calculate',
+      goToIngredientsCta: '← Go to Ingredients',
     },
     preview: {
       title: 'Nutrition Facts',
@@ -884,7 +1065,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       optionalSectionHeader: 'Optional nutrients (Suppliers)',
       emptyStateTitle: 'Nothing to calculate yet',
       emptyStateSubtitle:
-        'Add ingredients with gram quantities on the left to preview exact nutrition facts in real time.',
+        'Add ingredients with gram quantities to preview exact nutrition facts in real time.',
       nullWarningTitle: 'Incomplete data notice (NULL values)',
       nullWarningSummary:
         'Missing values are never converted to 0. One or more ingredients do not report the following nutrients:',
@@ -896,6 +1077,21 @@ export const translations: Record<Language, TranslationDictionary> = {
       integrityFooter:
         'Exact unrounded ingredient summation; rounding applied once to final displayed values.',
       coveninReferenceNote: 'Source: Venezuela INN TCA + Local supplier labels.',
+      detailCardTitle: 'Additional details',
+      caloriesHeroLabel: 'Calories',
+      proteinHeroLabel: 'Protein',
+      fatHeroLabel: 'Total fat',
+      carbsHeroLabel: 'Carbohydrates',
+      yieldsLabel: 'Yields',
+      basisShortLabel: 'Basis',
+      mathInfoToggle: 'How we calculate',
+      nullBarSingular: 'nutrient without complete data',
+      nullBarPlural: 'nutrients without complete data',
+      nullBarOptionalSingular: 'optional nutrient without data',
+      nullBarOptionalPlural: 'optional nutrients without data',
+      nullBarViewDetail: 'View detail',
+      nullBarHideDetail: 'Hide detail',
+      sourceFooter: 'Source: Official Venezuela INN TCA + Supplier labels.',
     },
     pantry: {
       title: 'Ingredient Pantry',

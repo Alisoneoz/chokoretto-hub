@@ -10,8 +10,8 @@ export function SetupScreen() {
   const { t } = useLanguage();
 
   return (
-    <div className="min-h-screen bg-[#F7F9F7] flex flex-col">
-      <header className="w-full border-b border-[#E2EAE5] bg-white/90 backdrop-blur-xs">
+    <div className="bg-botanical-canvas min-h-screen flex flex-col">
+      <header className="w-full border-b border-[#E3E8E2]/80 bg-white/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1B4332] text-white shadow-xs">

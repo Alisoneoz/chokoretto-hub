@@ -5,20 +5,26 @@ import { AppLayout, type ActiveModule, type TopBarBreadcrumb } from './component
 import { IngredientPantry } from './components/IngredientPantry';
 import { LoginScreen } from './components/LoginScreen';
 import { RecipeDetailView } from './components/RecipeDetailView';
-import { RecipeEditor } from './components/RecipeEditor';
+import { RecipeEditor, type VariationSeed } from './components/RecipeEditor';
 import { RecipesDashboard } from './components/RecipesDashboard';
 import { SetupScreen } from './components/SetupScreen';
 import { TcaCatalog } from './components/TcaCatalog';
 import { LanguageProvider, useLanguage } from './contexts/LanguageContext';
 import { mapCustomToUnified, mapTcaToUnified } from './lib/ingredients';
-import { parseNullableNumber } from './lib/nutrition';
+import {
+  isLabRecipe,
+  isMissingOrganizationColumnError,
+  normalizeRecipeRow,
+  persistRecipeWithFallback,
+} from './lib/recipeOrganization';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
-import { isMissingTempColumnError } from './lib/temperature';
 import type {
   CustomIngredient,
   Recipe,
+  RecipeEditorItem,
   RecipeIngredientRow,
   RecipeInsert,
+  RecipeStatus,
   TcaIngredient,
   UnifiedIngredient,
 } from './types/database';
@@ -33,6 +39,9 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
   const [activeModule, setActiveModule] = useState<ActiveModule>('recipes');
   const [recipesSubView, setRecipesSubView] = useState<RecipesSubView>('vault');
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
+  const [variationSeed, setVariationSeed] = useState<VariationSeed | null>(null);
+  const [defaultEditorStatus, setDefaultEditorStatus] =
+    useState<RecipeStatus>('approved');
 
   const [tcaRows, setTcaRows] = useState<UnifiedIngredient[]>([]);
   const [customRows, setCustomRows] = useState<CustomIngredient[]>([]);
@@ -84,12 +93,9 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
 
       setTcaRows(((tcaRes.data ?? []) as TcaIngredient[]).map(mapTcaToUnified));
       setCustomRows((customRes.data ?? []) as CustomIngredient[]);
-      const normalizedRecipes: Recipe[] = ((recipesRes.data ?? []) as Array<Partial<Recipe>>).map(
-        (row) => ({
-          ...(row as Recipe),
-          temp_horno_c: parseNullableNumber(row.temp_horno_c),
-        })
-      );
+      const normalizedRecipes: Recipe[] = (
+        (recipesRes.data ?? []) as Array<Partial<Recipe>>
+      ).map(normalizeRecipeRow);
       setRecipes(normalizedRecipes);
 
       const counts: Record<string, number> = {};
@@ -123,6 +129,7 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
     setActiveModule(nextModule);
     setRecipesSubView('vault');
     setSelectedRecipe(null);
+    setVariationSeed(null);
     setWorkspaceNotice(null);
   }
 
@@ -149,7 +156,41 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
 
   function handleRecipeSaved(savedRecipe: Recipe, ingredientCount?: number) {
     setSelectedRecipe(savedRecipe);
+    setVariationSeed(null);
     upsertLocalRecipe(savedRecipe, ingredientCount);
+  }
+
+  async function handlePromoteRecipe(recipe: Recipe) {
+    if (!supabase) return;
+    setDataError(null);
+    setWorkspaceNotice(null);
+
+    try {
+      const { data, error } = await supabase
+        .from('recipes')
+        .update({ estado: 'approved' })
+        .eq('id', recipe.id)
+        .eq('user_id', userId)
+        .select('*')
+        .single();
+
+      if (error) {
+        if (isMissingOrganizationColumnError(error)) {
+          setWorkspaceNotice(t.organization.migrationPendingNotice);
+          return;
+        }
+        throw error;
+      }
+
+      const promoted = normalizeRecipeRow((data ?? {}) as Partial<Recipe>);
+      upsertLocalRecipe(promoted);
+      if (selectedRecipe?.id === promoted.id) {
+        setSelectedRecipe(promoted);
+      }
+      setWorkspaceNotice(t.organization.promotedSuccess);
+    } catch (err) {
+      setDataError(err instanceof Error ? err.message : 'Error updating recipe status');
+    }
   }
 
   async function handleDuplicateRecipe(sourceRecipe: Recipe) {
@@ -170,41 +211,27 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
         user_id: userId,
         nombre: `${sourceRecipe.nombre} (${t.recipes.duplicateSuffix})`,
         descripcion: sourceRecipe.descripcion ?? null,
+        categoria: sourceRecipe.categoria,
+        estado: sourceRecipe.estado,
+        parent_recipe_id: sourceRecipe.parent_recipe_id,
+        etiqueta_version: sourceRecipe.etiqueta_version,
+        notas_variacion: sourceRecipe.notas_variacion,
         peso_crudo_total_g: Number(sourceRecipe.peso_crudo_total_g) || 0,
-        peso_horneado_final_g: parseNullableNumber(sourceRecipe.peso_horneado_final_g),
-        temp_horno_c: parseNullableNumber(sourceRecipe.temp_horno_c),
+        peso_horneado_final_g: sourceRecipe.peso_horneado_final_g,
+        temp_horno_c: sourceRecipe.temp_horno_c,
         nombre_porcion: sourceRecipe.nombre_porcion,
         peso_porcion_g: Number(sourceRecipe.peso_porcion_g) || 100,
         formato_etiqueta: sourceRecipe.formato_etiqueta || 'covenin',
       };
 
-      let usedMigrationFallback = false;
-      let { data, error } = await supabase
-        .from('recipes')
-        .insert(copyPayload)
-        .select('*')
-        .single();
-
-      // Graceful Block A unmigrated-column fallback
-      if (error && isMissingTempColumnError(error)) {
-        usedMigrationFallback = true;
-        const { temp_horno_c: _omitted, ...fallbackPayload } = copyPayload;
-        const retryRes = await supabase
-          .from('recipes')
-          .insert(fallbackPayload)
-          .select('*')
-          .single();
-        data = retryRes.data;
-        error = retryRes.error;
-      }
+      const { data, error, missingTempColumn, missingOrgColumns } =
+        await persistRecipeWithFallback(copyPayload, async (payload) =>
+          supabase!.from('recipes').insert(payload).select('*').single()
+        );
 
       if (error) throw error;
 
-      const rawSaved = data as Partial<Recipe>;
-      const duplicated: Recipe = {
-        ...(rawSaved as Recipe),
-        temp_horno_c: parseNullableNumber(rawSaved.temp_horno_c),
-      };
+      const duplicated = normalizeRecipeRow((data ?? {}) as Partial<Recipe>);
 
       const rows = (sourceItems ?? []) as RecipeIngredientRow[];
       if (rows.length > 0) {
@@ -224,11 +251,13 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
       }
 
       upsertLocalRecipe(duplicated, rows.length);
-      setWorkspaceNotice(
-        usedMigrationFallback
-          ? t.temperature.migrationPendingNotice
-          : t.recipes.duplicateSuccess
-      );
+      if (missingTempColumn) {
+        setWorkspaceNotice(t.temperature.migrationPendingNotice);
+      } else if (missingOrgColumns) {
+        setWorkspaceNotice(t.organization.migrationPendingNotice);
+      } else {
+        setWorkspaceNotice(t.recipes.duplicateSuccess);
+      }
     } catch (err) {
       setDataError(err instanceof Error ? err.message : 'Error duplicating recipe');
     }
@@ -282,19 +311,34 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
     setCustomRows((prev) => prev.filter((c) => c.id !== ingredient.id));
   }
 
+  const isRecipeCollectionModule =
+    activeModule === 'recipes' || activeModule === 'lab';
+  const labCount = useMemo(
+    () => recipes.filter(isLabRecipe).length,
+    [recipes]
+  );
+
+  const parentSectionLabel =
+    activeModule === 'lab' ? t.nav.kitchenLab : t.nav.myRecipes;
+
   const topBarBreadcrumb: TopBarBreadcrumb | null =
-    activeModule === 'recipes' && recipesSubView === 'editor'
+    isRecipeCollectionModule && recipesSubView === 'editor'
       ? {
-          parentLabel: t.nav.myRecipes,
-          currentLabel: selectedRecipe?.nombre || t.editor.newRecipeTitle,
+          parentLabel: parentSectionLabel,
+          currentLabel:
+            selectedRecipe?.nombre ||
+            (variationSeed
+              ? `${variationSeed.sourceRecipe.nombre} (${t.organization.statuses.testing})`
+              : t.editor.newRecipeTitle),
           onBack: () => {
             setRecipesSubView('vault');
             setSelectedRecipe(null);
+            setVariationSeed(null);
           },
         }
-      : activeModule === 'recipes' && recipesSubView === 'detail' && selectedRecipe
+      : isRecipeCollectionModule && recipesSubView === 'detail' && selectedRecipe
         ? {
-            parentLabel: t.nav.myRecipes,
+            parentLabel: parentSectionLabel,
             currentLabel: selectedRecipe.nombre,
             onBack: () => {
               setRecipesSubView('vault');
@@ -309,6 +353,7 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
       onSelectModule={handleSelectModule}
       userEmail={userEmail}
       onSignOut={handleSignOut}
+      labCount={labCount}
       breadcrumb={topBarBreadcrumb}
     >
       {dataError && (
@@ -347,33 +392,48 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
         </div>
       )}
 
-      {activeModule === 'recipes' && recipesSubView === 'editor' ? (
+      {isRecipeCollectionModule && recipesSubView === 'editor' ? (
         <RecipeEditor
+          key={selectedRecipe?.id ?? variationSeed?.sourceRecipe.id ?? `new-${defaultEditorStatus}`}
           userId={userId}
           recipe={selectedRecipe}
+          allRecipes={recipes}
           allIngredients={allIngredients}
+          defaultStatus={defaultEditorStatus}
+          variationSeed={variationSeed}
           onBack={() => {
             setRecipesSubView('vault');
             setSelectedRecipe(null);
+            setVariationSeed(null);
           }}
           onSaved={handleRecipeSaved}
           onCustomIngredientCreated={(saved) => handleCustomIngredientSaved(saved)}
         />
-      ) : activeModule === 'recipes' &&
+      ) : isRecipeCollectionModule &&
         recipesSubView === 'detail' &&
         selectedRecipe ? (
         <RecipeDetailView
           userId={userId}
           recipe={selectedRecipe}
+          allRecipes={recipes}
           allIngredients={allIngredients}
           onBack={() => {
             setRecipesSubView('vault');
             setSelectedRecipe(null);
           }}
           onEditRecipe={(recipe) => {
+            setVariationSeed(null);
             setSelectedRecipe(recipe);
             setRecipesSubView('editor');
           }}
+          onCreateVariation={(sourceRecipe: Recipe, sourceItems: RecipeEditorItem[]) => {
+            setWorkspaceNotice(null);
+            setSelectedRecipe(null);
+            setDefaultEditorStatus('testing');
+            setVariationSeed({ sourceRecipe, sourceItems });
+            setRecipesSubView('editor');
+          }}
+          onPromoteRecipe={handlePromoteRecipe}
           onDuplicateRecipe={handleDuplicateRecipe}
           onDeleteRecipe={async (target) => {
             const deleted = await handleDeleteRecipe(target);
@@ -389,14 +449,17 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
             setRecipesSubView('detail');
           }}
         />
-      ) : activeModule === 'recipes' ? (
+      ) : isRecipeCollectionModule ? (
         <RecipesDashboard
           recipes={recipes}
           ingredientCounts={ingredientCounts}
           loading={loadingData}
+          viewMode={activeModule === 'lab' ? 'lab' : 'all'}
           onCreateNew={() => {
             setWorkspaceNotice(null);
             setSelectedRecipe(null);
+            setVariationSeed(null);
+            setDefaultEditorStatus(activeModule === 'lab' ? 'testing' : 'approved');
             setRecipesSubView('editor');
           }}
           onOpenRecipeDetail={(recipe) => {
@@ -406,6 +469,7 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
           }}
           onEditRecipe={(recipe) => {
             setWorkspaceNotice(null);
+            setVariationSeed(null);
             setSelectedRecipe(recipe);
             setRecipesSubView('editor');
           }}
@@ -413,6 +477,7 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
           onDeleteRecipe={async (target) => {
             await handleDeleteRecipe(target);
           }}
+          onPromoteRecipe={handlePromoteRecipe}
         />
       ) : activeModule === 'pantry' ? (
         <IngredientPantry

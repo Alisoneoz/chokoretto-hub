@@ -11,11 +11,14 @@ import {
   Edit3,
   Egg,
   Flame,
+  FlaskConical,
+  GitBranch,
   Package,
   Percent,
   RotateCcw,
   Scale,
   SlidersHorizontal,
+  Tag,
   Thermometer,
   Trash2,
   UtensilsCrossed,
@@ -28,6 +31,12 @@ import {
   getIngredientDisplayName,
   parseNullableNumber,
 } from '../lib/nutrition';
+import {
+  getRecipeFamily,
+  isLabRecipe,
+  normalizeRecipeRow,
+  persistRecipeWithFallback,
+} from '../lib/recipeOrganization';
 import {
   QUICK_SCALE_MULTIPLIERS,
   computeBakersPercentages,
@@ -43,10 +52,7 @@ import {
   selectDefaultAnchorId,
 } from '../lib/scaling';
 import { supabase } from '../lib/supabase';
-import {
-  formatCanonicalTemperaturePair,
-  isMissingTempColumnError,
-} from '../lib/temperature';
+import { formatCanonicalTemperaturePair } from '../lib/temperature';
 import type {
   Recipe,
   RecipeEditorItem,
@@ -62,9 +68,12 @@ type DetailTab = 'recipe' | 'scale' | 'nutrition';
 interface RecipeDetailViewProps {
   userId: string;
   recipe: Recipe;
+  allRecipes: Recipe[];
   allIngredients: UnifiedIngredient[];
   onBack: () => void;
   onEditRecipe: (recipe: Recipe) => void;
+  onCreateVariation: (sourceRecipe: Recipe, sourceItems: RecipeEditorItem[]) => void;
+  onPromoteRecipe: (recipe: Recipe) => Promise<void>;
   onDuplicateRecipe: (recipe: Recipe) => Promise<void>;
   onDeleteRecipe: (recipe: Recipe) => Promise<boolean>;
   onCopyCreated: (newRecipe: Recipe, ingredientCount: number) => void;
@@ -82,9 +91,12 @@ interface RecipeDetailViewProps {
 export function RecipeDetailView({
   userId,
   recipe,
+  allRecipes,
   allIngredients,
   onBack,
   onEditRecipe,
+  onCreateVariation,
+  onPromoteRecipe,
   onDuplicateRecipe,
   onDeleteRecipe,
   onCopyCreated,
@@ -111,6 +123,13 @@ export function RecipeDetailView({
   // Rail quick actions state
   const [duplicating, setDuplicating] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [promoting, setPromoting] = useState(false);
+
+  const family = useMemo(
+    () => getRecipeFamily(recipe, allRecipes),
+    [recipe, allRecipes]
+  );
+  const recipeInLab = isLabRecipe(recipe);
 
   // "Save as New Copy" modal state
   const [saveCopyOpen, setSaveCopyOpen] = useState(false);
@@ -412,6 +431,11 @@ export function RecipeDetailView({
         user_id: userId,
         nombre: trimmedName,
         descripcion: recipe.descripcion ?? null,
+        categoria: recipe.categoria,
+        estado: recipe.estado,
+        parent_recipe_id: recipe.id,
+        etiqueta_version: formatScaleFactor(scalingStatus.scaleFactor, language),
+        notas_variacion: null,
         peso_crudo_total_g: persistedRawWeight,
         peso_horneado_final_g: persistedBakedWeight,
         temp_horno_c: canonicalTempC,
@@ -420,32 +444,14 @@ export function RecipeDetailView({
         formato_etiqueta: recipe.formato_etiqueta || 'covenin',
       };
 
-      let usedMigrationFallback = false;
-      let { data, error } = await supabase
-        .from('recipes')
-        .insert(insertPayload)
-        .select('*')
-        .single();
-
-      if (error && isMissingTempColumnError(error)) {
-        usedMigrationFallback = true;
-        const { temp_horno_c: _omitted, ...fallbackPayload } = insertPayload;
-        const retryRes = await supabase
-          .from('recipes')
-          .insert(fallbackPayload)
-          .select('*')
-          .single();
-        data = retryRes.data;
-        error = retryRes.error;
-      }
+      const { data, error, missingTempColumn, missingOrgColumns } =
+        await persistRecipeWithFallback(insertPayload, async (payload) =>
+          supabase!.from('recipes').insert(payload).select('*').single()
+        );
 
       if (error) throw error;
 
-      const rawSaved = data as Partial<Recipe>;
-      const savedCopy: Recipe = {
-        ...(rawSaved as Recipe),
-        temp_horno_c: parseNullableNumber(rawSaved.temp_horno_c),
-      };
+      const savedCopy = normalizeRecipeRow((data ?? {}) as Partial<Recipe>);
 
       if (persistedScaledItems.length > 0) {
         const rowsToInsert = persistedScaledItems.map((row) => ({
@@ -463,8 +469,11 @@ export function RecipeDetailView({
         if (ingErr) throw ingErr;
       }
 
-      if (usedMigrationFallback) {
-        setMigrationNotice(t.temperature.migrationPendingNotice);
+      const notices: string[] = [];
+      if (missingTempColumn) notices.push(t.temperature.migrationPendingNotice);
+      if (missingOrgColumns) notices.push(t.organization.migrationPendingNotice);
+      if (notices.length > 0) {
+        setMigrationNotice(notices.join(' '));
       }
 
       setCreatedCopy(savedCopy);
@@ -556,6 +565,15 @@ export function RecipeDetailView({
 
             <button
               type="button"
+              onClick={() => onCreateVariation(recipe, items)}
+              className="flex min-h-[40px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+            >
+              <GitBranch className="h-4 w-4 text-[#B7E4C7]" />
+              <span className="truncate">{t.organization.createVariation}</span>
+            </button>
+
+            <button
+              type="button"
               disabled={duplicating}
               onClick={() => void handleRailDuplicate()}
               className="flex min-h-[40px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50 cursor-pointer"
@@ -598,6 +616,15 @@ export function RecipeDetailView({
               className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-full border border-[#E3E8E2] bg-white text-[#1F2933] hover:border-[#2D6A4F]/50 cursor-pointer"
             >
               <Edit3 className="h-4 w-4 text-[#2D6A4F]" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onCreateVariation(recipe, items)}
+              title={t.organization.createVariation}
+              aria-label={t.organization.createVariation}
+              className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-full border border-[#E3E8E2] bg-white text-[#1F2933] hover:border-[#2D6A4F]/50 cursor-pointer"
+            >
+              <GitBranch className="h-4 w-4 text-[#2D6A4F]" />
             </button>
             <button
               type="button"
@@ -724,18 +751,78 @@ export function RecipeDetailView({
         ) : activeTab === 'recipe' ? (
           /* ==================== SUB-VIEW 1: RECIPE (CALM KITCHEN READING) ==================== */
           <div className="space-y-6">
-            {/* Clean White Card Header (max 3 metadata pills) */}
+            {/* Clean White Card Header */}
             <section className="rounded-2xl border border-[#E3E8E2] bg-white p-5 sm:p-6 shadow-xs space-y-4">
+              {/* Optional Lab status + Category + 1-click Promote */}
+              {(recipeInLab || recipe.categoria) && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {recipeInLab && (
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                          recipe.estado === 'testing'
+                            ? 'border border-amber-200/80 bg-amber-50 text-amber-900'
+                            : 'border border-sky-200/80 bg-sky-50 text-sky-900'
+                        }`}
+                      >
+                        <FlaskConical className="h-3.5 w-3.5" />
+                        <span>{t.organization.statuses[recipe.estado]}</span>
+                      </span>
+                    )}
+
+                    {recipe.categoria && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F3F5F1] px-3 py-1 text-xs font-medium text-[#52606D]">
+                        <Tag className="h-3.5 w-3.5 text-[#2D6A4F]" />
+                        <span>{t.organization.categories[recipe.categoria]}</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {recipeInLab && (
+                    <button
+                      type="button"
+                      disabled={promoting}
+                      onClick={async () => {
+                        setPromoting(true);
+                        try {
+                          await onPromoteRecipe(recipe);
+                        } finally {
+                          setPromoting(false);
+                        }
+                      }}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#2D6A4F]/40 bg-[#E7F0EA] px-3.5 py-1 text-xs font-semibold text-[#1B4332] transition-colors hover:bg-[#D7E8DD] disabled:opacity-60 cursor-pointer"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#2D6A4F]" />
+                      <span>{t.organization.promoteToApproved}</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
               <div>
                 <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1F2933]">
                   {recipe.nombre}
                 </h1>
+                {recipe.etiqueta_version && (
+                  <p className="mt-1 text-sm font-semibold text-[#2D6A4F]">
+                    {recipe.etiqueta_version}
+                  </p>
+                )}
                 {recipe.descripcion && (
                   <p className="mt-2 text-sm sm:text-base leading-relaxed text-[#52606D]">
                     {recipe.descripcion}
                   </p>
                 )}
               </div>
+
+              {recipe.notas_variacion && (
+                <div className="rounded-xl border border-[#E3E8E2] bg-[#F7F8F5] px-4 py-3 text-sm leading-relaxed text-[#52606D]">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#2D6A4F]">
+                    {t.organization.variationNotesLabel.replace(/\s*\([^)]*\)$/, '')}
+                  </p>
+                  <p className="mt-1 text-[#1F2933]">{recipe.notas_variacion}</p>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E3E8E2] bg-[#F7F8F5] px-3.5 py-1.5 text-xs font-medium text-[#1F2933]">
@@ -943,6 +1030,139 @@ export function RecipeDetailView({
                   );
                 })}
               </ul>
+            </section>
+
+            {/* Recipe Variations & Family Card */}
+            <section className="rounded-2xl border border-[#E3E8E2] bg-white p-5 sm:p-6 shadow-xs space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <GitBranch className="h-4 w-4 text-[#2D6A4F]" />
+                  <h2 className="text-base sm:text-lg font-bold text-[#1F2933]">
+                    {t.organization.familySectionTitle}
+                  </h2>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onCreateVariation(recipe, items)}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#2D6A4F]/40 bg-[#E7F0EA] px-4 py-1.5 text-xs sm:text-sm font-semibold text-[#1B4332] transition-colors hover:bg-[#D7E8DD] cursor-pointer"
+                >
+                  <GitBranch className="h-3.5 w-3.5 text-[#2D6A4F]" />
+                  <span>{t.organization.createVariation}</span>
+                </button>
+              </div>
+
+              {family.relatedCount > 0 && (
+                <div className="space-y-3">
+                  {family.parentRecipe && (
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-[#616E7C]">
+                        {t.organization.familyParentLabel}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => onOpenRecipe(family.parentRecipe!)}
+                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#E3E8E2] bg-[#F7F8F5] px-4 py-3 text-left transition-colors hover:border-[#2D6A4F]/50 hover:bg-[#E7F0EA]/60 cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-[#1F2933]">
+                            {family.parentRecipe.nombre}
+                          </p>
+                          {family.parentRecipe.etiqueta_version && (
+                            <p className="text-xs text-[#2D6A4F]">
+                              {family.parentRecipe.etiqueta_version}
+                            </p>
+                          )}
+                        </div>
+                        <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#52606D]">
+                          {formatGrams(
+                            Number(family.parentRecipe.peso_crudo_total_g) || 0,
+                            language
+                          )}
+                        </span>
+                      </button>
+                    </div>
+                  )}
+
+                  {family.siblings.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-[#616E7C]">
+                        {t.organization.familySiblingsLabel}
+                      </p>
+                      <div className="space-y-2">
+                        {family.siblings.map((sib) => (
+                          <button
+                            key={sib.id}
+                            type="button"
+                            onClick={() => onOpenRecipe(sib)}
+                            className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#E3E8E2] bg-[#F7F8F5] px-4 py-3 text-left transition-colors hover:border-[#2D6A4F]/50 hover:bg-[#E7F0EA]/60 cursor-pointer"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-semibold text-[#1F2933]">
+                                {sib.nombre}
+                              </p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
+                                {sib.etiqueta_version && (
+                                  <span className="font-medium text-[#2D6A4F]">
+                                    {sib.etiqueta_version}
+                                  </span>
+                                )}
+                                {isLabRecipe(sib) && (
+                                  <span className="rounded-full bg-amber-50 px-2 py-0.5 font-semibold text-amber-900">
+                                    {t.organization.statuses[sib.estado]}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#52606D]">
+                              {formatGrams(Number(sib.peso_crudo_total_g) || 0, language)}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {family.children.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-[#616E7C]">
+                        {t.organization.familyChildrenLabel}
+                      </p>
+                      <div className="space-y-2">
+                        {family.children.map((child) => (
+                          <button
+                            key={child.id}
+                            type="button"
+                            onClick={() => onOpenRecipe(child)}
+                            className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#E3E8E2] bg-[#F7F8F5] px-4 py-3 text-left transition-colors hover:border-[#2D6A4F]/50 hover:bg-[#E7F0EA]/60 cursor-pointer"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-semibold text-[#1F2933]">
+                                {child.nombre}
+                              </p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
+                                {child.etiqueta_version && (
+                                  <span className="font-medium text-[#2D6A4F]">
+                                    {child.etiqueta_version}
+                                  </span>
+                                )}
+                                {isLabRecipe(child) && (
+                                  <span className="rounded-full bg-amber-50 px-2 py-0.5 font-semibold text-amber-900">
+                                    {t.organization.statuses[child.estado]}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#52606D]">
+                              {formatGrams(Number(child.peso_crudo_total_g) || 0, language)}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
           </div>
         ) : activeTab === 'scale' ? (

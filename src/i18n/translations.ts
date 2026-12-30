@@ -1,4 +1,9 @@
-import type { Language, NutrientKey } from '../types/database';
+import type {
+  Language,
+  NutrientKey,
+  RecipeCategory,
+  RecipeStatus,
+} from '../types/database';
 
 export interface TranslationDictionary {
   common: {
@@ -63,6 +68,7 @@ export interface TranslationDictionary {
     activeSection: string;
     roadmapSection: string;
     myRecipes: string;
+    kitchenLab: string;
     ingredientPantry: string;
     pantryShort: string;
     tcaCatalog: string;
@@ -356,6 +362,42 @@ export interface TranslationDictionary {
     toggleUnitHint: string;
     migrationPendingNotice: string;
   };
+  organization: {
+    labTitle: string;
+    labSubtitle: string;
+    newLabRecipe: string;
+    labEmptyTitle: string;
+    labEmptySubtitle: string;
+    labEmptyAction: string;
+    filterAll: string;
+    filterApproved: string;
+    filterLab: string;
+    filterAllLab: string;
+    allCategories: string;
+    categoryLabel: string;
+    noCategory: string;
+    statusLabel: string;
+    promoteToApproved: string;
+    promotedSuccess: string;
+    parentRecipeLabel: string;
+    noParentRecipe: string;
+    versionLabelField: string;
+    versionLabelPlaceholder: string;
+    variationNotesLabel: string;
+    variationNotesPlaceholder: string;
+    createVariation: string;
+    creatingVariationBanner: string;
+    familySectionTitle: string;
+    familyParentLabel: string;
+    familySiblingsLabel: string;
+    familyChildrenLabel: string;
+    variationSingular: string;
+    variationPlural: string;
+    basedOnPrefix: string;
+    migrationPendingNotice: string;
+    categories: Record<RecipeCategory, string>;
+    statuses: Record<RecipeStatus, string>;
+  };
   nutrients: Record<NutrientKey, string>;
   nutrientsShort: Record<NutrientKey, string>;
 }
@@ -432,6 +474,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       activeSection: 'Módulos Activos',
       roadmapSection: 'Próximas Fases',
       myRecipes: 'Mis Recetas',
+      kitchenLab: 'Laboratorio',
       ingredientPantry: 'Despensa de Insumos',
       pantryShort: 'Despensa',
       tcaCatalog: 'Catálogo TCA',
@@ -749,6 +792,60 @@ export const translations: Record<Language, TranslationDictionary> = {
       migrationPendingNotice:
         'Receta guardada sin temperatura de horneado porque falta la columna temp_horno_c en Supabase. Ejecuta supabase/migrations/20261224_add_recipe_temp_c.sql en el SQL Editor para habilitarla.',
     },
+    organization: {
+      labTitle: 'Laboratorio de Pruebas',
+      labSubtitle:
+        'Tus recetas por probar y en desarrollo. Ajústalas vuelta tras vuelta y promuévelas a Aprobada cuando queden listas.',
+      newLabRecipe: 'Nueva prueba',
+      labEmptyTitle: 'Tu laboratorio está despejado',
+      labEmptySubtitle:
+        'Crea una receta nueva en pruebas o parte de una receta existente con "Crear variación" para experimentar sin alterar tu receta maestra.',
+      labEmptyAction: 'Crear primera prueba',
+      filterAll: 'Todas',
+      filterApproved: 'Aprobadas',
+      filterLab: 'Laboratorio',
+      filterAllLab: 'Todas en laboratorio',
+      allCategories: 'Todas las categorías',
+      categoryLabel: 'Categoría',
+      noCategory: 'Sin categoría',
+      statusLabel: 'Estado',
+      promoteToApproved: 'Promover a aprobada',
+      promotedSuccess: 'Receta promovida a Aprobada.',
+      parentRecipeLabel: 'Receta base / origen (opcional)',
+      noParentRecipe: 'Ninguna (receta independiente)',
+      versionLabelField: 'Etiqueta de versión (opcional)',
+      versionLabelPlaceholder: 'Ej. Sin mantequilla, v2 · menos azúcar, Receta de Mami',
+      variationNotesLabel: 'Notas de cambio o pruebas (opcional)',
+      variationNotesPlaceholder:
+        'Ej. Cambié jugo de limón por pulpa de parchita y bajé 15 g de azúcar.',
+      createVariation: 'Crear variación / prueba',
+      creatingVariationBanner: 'Creando nueva variación basada en',
+      familySectionTitle: 'Variaciones y familia de recetas',
+      familyParentLabel: 'Basada en',
+      familySiblingsLabel: 'Otras variaciones de la misma base',
+      familyChildrenLabel: 'Variaciones derivadas',
+      variationSingular: 'variación',
+      variationPlural: 'variaciones',
+      basedOnPrefix: 'Basada en',
+      migrationPendingNotice:
+        'Receta guardada sin categoría, estado o variación porque faltan esas columnas en Supabase. Ejecuta supabase/migrations/20261227_add_recipe_organization.sql en el SQL Editor para habilitarlas.',
+      categories: {
+        cakes: 'Tortas y Ponqués',
+        pies_tarts: 'Pies y Tartas',
+        creams_fillings: 'Cremas y Rellenos',
+        cookies: 'Galletas',
+        chilled_desserts: 'Postres Fríos',
+        base_doughs: 'Masas Base',
+        frostings_glazes: 'Coberturas y Glaseados',
+        bakery: 'Panadería',
+        other: 'Otros',
+      },
+      statuses: {
+        approved: 'Aprobada',
+        testing: 'En pruebas',
+        to_try: 'Por probar',
+      },
+    },
     nutrients: {
       calorias_kcal: 'Energía (Calorías)',
       proteinas_g: 'Proteínas',
@@ -847,6 +944,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       activeSection: 'Active Modules',
       roadmapSection: 'Upcoming Phases',
       myRecipes: 'My Recipes',
+      kitchenLab: 'Kitchen Lab',
       ingredientPantry: 'Ingredient Pantry',
       pantryShort: 'Pantry',
       tcaCatalog: 'TCA Catalog',
@@ -1163,6 +1261,60 @@ export const translations: Record<Language, TranslationDictionary> = {
       toggleUnitHint: 'Toggle °C / °F',
       migrationPendingNotice:
         'Recipe saved without baking temperature because temp_horno_c is missing in Supabase. Run supabase/migrations/20261224_add_recipe_temp_c.sql in the SQL Editor to enable it.',
+    },
+    organization: {
+      labTitle: 'Kitchen Lab',
+      labSubtitle:
+        'Recipes to try and formulations under testing. Iterate freely and promote them to Approved once perfected.',
+      newLabRecipe: 'New lab test',
+      labEmptyTitle: 'Your Kitchen Lab is clear',
+      labEmptySubtitle:
+        'Start a new test recipe or branch from an existing recipe using "Create variation" to experiment without altering your master recipe.',
+      labEmptyAction: 'Start first test',
+      filterAll: 'All',
+      filterApproved: 'Approved',
+      filterLab: 'Kitchen Lab',
+      filterAllLab: 'All in Lab',
+      allCategories: 'All categories',
+      categoryLabel: 'Category',
+      noCategory: 'Uncategorized',
+      statusLabel: 'Status',
+      promoteToApproved: 'Promote to approved',
+      promotedSuccess: 'Recipe promoted to Approved.',
+      parentRecipeLabel: 'Base / origin recipe (optional)',
+      noParentRecipe: 'None (standalone recipe)',
+      versionLabelField: 'Version label (optional)',
+      versionLabelPlaceholder: 'e.g. Butter-free, v2 · less sugar, Mom’s recipe',
+      variationNotesLabel: 'Variation or tasting notes (optional)',
+      variationNotesPlaceholder:
+        'e.g. Swapped lemon juice for passionfruit pulp and reduced sugar by 15 g.',
+      createVariation: 'Create variation / test',
+      creatingVariationBanner: 'Creating new variation based on',
+      familySectionTitle: 'Recipe variations & family',
+      familyParentLabel: 'Based on',
+      familySiblingsLabel: 'Other variations from the same base',
+      familyChildrenLabel: 'Derived variations',
+      variationSingular: 'variation',
+      variationPlural: 'variations',
+      basedOnPrefix: 'Based on',
+      migrationPendingNotice:
+        'Recipe saved without category, status, or variation links because those columns are missing in Supabase. Run supabase/migrations/20261227_add_recipe_organization.sql in the SQL Editor to enable them.',
+      categories: {
+        cakes: 'Cakes & Sponges',
+        pies_tarts: 'Pies & Tarts',
+        creams_fillings: 'Creams & Fillings',
+        cookies: 'Cookies',
+        chilled_desserts: 'Chilled Desserts',
+        base_doughs: 'Base Doughs',
+        frostings_glazes: 'Frostings & Glazes',
+        bakery: 'Bakery & Breads',
+        other: 'Other',
+      },
+      statuses: {
+        approved: 'Approved',
+        testing: 'Testing',
+        to_try: 'To Try',
+      },
     },
     nutrients: {
       calorias_kcal: 'Energy (Calories)',

@@ -6,8 +6,11 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  FlaskConical,
+  GitBranch,
   Package,
   Save,
+  Tag,
   Thermometer,
   Trash2,
   UtensilsCrossed,
@@ -20,6 +23,12 @@ import {
   getIngredientDisplayName,
   parseNullableNumber,
 } from '../lib/nutrition';
+import {
+  RECIPE_CATEGORIES,
+  RECIPE_STATUSES,
+  normalizeRecipeRow,
+  persistRecipeWithFallback,
+} from '../lib/recipeOrganization';
 import { validateRecipeForm } from '../lib/recipeValidation';
 import { supabase } from '../lib/supabase';
 import {
@@ -27,7 +36,6 @@ import {
   fahrenheitToCelsius,
   formatConversionSummary,
   formatTemperatureInputString,
-  isMissingTempColumnError,
   isValidTemperature,
   parseTemperatureInput,
   roundCanonicalCelsius,
@@ -36,9 +44,11 @@ import {
 import type {
   CustomIngredient,
   Recipe,
+  RecipeCategory,
   RecipeEditorItem,
   RecipeIngredientRow,
   RecipeInsert,
+  RecipeStatus,
   UnifiedIngredient,
 } from '../types/database';
 import { SidebarContextPortal } from './AppLayout';
@@ -49,10 +59,18 @@ import { UnifiedIngredientSearch } from './UnifiedIngredientSearch';
 type EditorStep = 1 | 2 | 3;
 type StepVisualState = 'complete' | 'incomplete' | 'neutral';
 
+export interface VariationSeed {
+  sourceRecipe: Recipe;
+  sourceItems: RecipeEditorItem[];
+}
+
 interface RecipeEditorProps {
   userId: string;
   recipe: Recipe | null;
+  allRecipes: Recipe[];
   allIngredients: UnifiedIngredient[];
+  defaultStatus?: RecipeStatus;
+  variationSeed?: VariationSeed | null;
   onBack: () => void;
   onSaved: (savedRecipe: Recipe, ingredientCount?: number) => void;
   onCustomIngredientCreated: (
@@ -69,7 +87,10 @@ interface RecipeEditorProps {
 export function RecipeEditor({
   userId,
   recipe,
+  allRecipes,
   allIngredients,
+  defaultStatus = 'approved',
+  variationSeed = null,
   onBack,
   onSaved,
   onCustomIngredientCreated,
@@ -77,7 +98,8 @@ export function RecipeEditor({
   const { language, t } = useLanguage();
   const { unit: preferredTempUnit } = useTemperatureUnit();
 
-  const initialTempC = parseNullableNumber(recipe?.temp_horno_c);
+  const seedRecipe = recipe ?? variationSeed?.sourceRecipe ?? null;
+  const initialTempC = parseNullableNumber(seedRecipe?.temp_horno_c);
 
   const [activeStep, setActiveStep] = useState<EditorStep>(1);
   const [visitedSteps, setVisitedSteps] = useState<Set<EditorStep>>(
@@ -86,14 +108,38 @@ export function RecipeEditor({
   const [step1ErrorsVisible, setStep1ErrorsVisible] = useState(false);
   const [step2ErrorsVisible, setStep2ErrorsVisible] = useState(false);
 
-  const [nombre, setNombre] = useState(recipe?.nombre ?? '');
-  const [descripcion, setDescripcion] = useState(recipe?.descripcion ?? '');
-  const [showNotes, setShowNotes] = useState(Boolean(recipe?.descripcion?.trim()));
+  const [nombre, setNombre] = useState(seedRecipe?.nombre ?? '');
+  const [descripcion, setDescripcion] = useState(seedRecipe?.descripcion ?? '');
+  const [categoria, setCategoria] = useState<RecipeCategory | null>(
+    seedRecipe?.categoria ?? null
+  );
+  const [estado, setEstado] = useState<RecipeStatus>(
+    recipe?.estado ?? (variationSeed ? 'testing' : defaultStatus)
+  );
+  const [parentRecipeId, setParentRecipeId] = useState<string | null>(
+    recipe?.parent_recipe_id ?? (variationSeed ? variationSeed.sourceRecipe.id : null)
+  );
+  const [etiquetaVersion, setEtiquetaVersion] = useState(
+    recipe?.etiqueta_version ?? ''
+  );
+  const [notasVariacion, setNotasVariacion] = useState(
+    recipe?.notas_variacion ?? ''
+  );
+  const [showNotes, setShowNotes] = useState(
+    Boolean(
+      recipe?.descripcion?.trim() ||
+        recipe?.parent_recipe_id ||
+        recipe?.etiqueta_version?.trim() ||
+        recipe?.notas_variacion?.trim() ||
+        variationSeed
+    )
+  );
   const [showTechnicalCodes, setShowTechnicalCodes] = useState(false);
 
   const [bakedWeightInput, setBakedWeightInput] = useState(
-    recipe?.peso_horneado_final_g !== null && recipe?.peso_horneado_final_g !== undefined
-      ? String(recipe.peso_horneado_final_g)
+    seedRecipe?.peso_horneado_final_g !== null &&
+      seedRecipe?.peso_horneado_final_g !== undefined
+      ? String(seedRecipe.peso_horneado_final_g)
       : ''
   );
   const [tempInputUnit, setTempInputUnit] = useState<TemperatureUnit>(preferredTempUnit);
@@ -104,13 +150,19 @@ export function RecipeEditor({
       : formatTemperatureInputString(celsiusToFahrenheit(initialTempC));
   });
   const [nombrePorcion, setNombrePorcion] = useState(
-    recipe?.nombre_porcion || (language === 'es' ? '1 porción' : '1 serving')
+    seedRecipe?.nombre_porcion || (language === 'es' ? '1 porción' : '1 serving')
   );
   const [servingWeightInput, setServingWeightInput] = useState(
-    recipe?.peso_porcion_g ? String(recipe.peso_porcion_g) : '100'
+    seedRecipe?.peso_porcion_g ? String(seedRecipe.peso_porcion_g) : '100'
   );
 
-  const [items, setItems] = useState<RecipeEditorItem[]>([]);
+  const [items, setItems] = useState<RecipeEditorItem[]>(() => {
+    if (recipe?.id || !variationSeed) return [];
+    return variationSeed.sourceItems.map((item, idx) => ({
+      ...item,
+      localId: `var-${item.source_type}-${item.ingredient_id}-${idx}-${Date.now()}`,
+    }));
+  });
   const [loadingItems, setLoadingItems] = useState(Boolean(recipe?.id));
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -447,6 +499,12 @@ export function RecipeEditor({
         user_id: userId,
         nombre: nombre.trim(),
         descripcion: descripcion.trim() || null,
+        categoria,
+        estado,
+        parent_recipe_id:
+          parentRecipeId && parentRecipeId !== recipe?.id ? parentRecipeId : null,
+        etiqueta_version: etiquetaVersion.trim() || null,
+        notas_variacion: notasVariacion.trim() || null,
         peso_crudo_total_g: nutritionResult.rawWeightG,
         peso_horneado_final_g:
           parsedBakedWeight !== null &&
@@ -461,38 +519,23 @@ export function RecipeEditor({
         formato_etiqueta: recipe?.formato_etiqueta ?? 'covenin',
       };
 
-      const persistRecipeRow = async (payload: RecipeInsert) => {
-        if (recipe?.id) {
-          return supabase!
-            .from('recipes')
-            .update(payload)
-            .eq('id', recipe.id)
-            .eq('user_id', userId)
-            .select('*')
-            .single();
-        }
-        return supabase!.from('recipes').insert(payload).select('*').single();
-      };
-
-      let usedMigrationFallback = false;
-      let { data, error } = await persistRecipeRow(recipePayload);
-
-      // Graceful fallback if temp_horno_c migration has not yet been applied in Supabase
-      if (error && isMissingTempColumnError(error)) {
-        usedMigrationFallback = true;
-        const { temp_horno_c: _omitted, ...fallbackPayload } = recipePayload;
-        const retryRes = await persistRecipeRow(fallbackPayload);
-        data = retryRes.data;
-        error = retryRes.error;
-      }
+      const { data, error, missingTempColumn, missingOrgColumns } =
+        await persistRecipeWithFallback(recipePayload, async (payload) => {
+          if (recipe?.id) {
+            return supabase!
+              .from('recipes')
+              .update(payload)
+              .eq('id', recipe.id)
+              .eq('user_id', userId)
+              .select('*')
+              .single();
+          }
+          return supabase!.from('recipes').insert(payload).select('*').single();
+        });
 
       if (error) throw error;
 
-      const rawSaved = data as Partial<Recipe>;
-      const savedRecipe: Recipe = {
-        ...(rawSaved as Recipe),
-        temp_horno_c: parseNullableNumber(rawSaved.temp_horno_c),
-      };
+      const savedRecipe = normalizeRecipeRow((data ?? {}) as Partial<Recipe>);
 
       if (recipe?.id) {
         // Replace recipe_ingredients rows atomically for this user's recipe
@@ -521,8 +564,11 @@ export function RecipeEditor({
         if (insertErr) throw insertErr;
       }
 
-      if (usedMigrationFallback) {
-        setMigrationNotice(t.temperature.migrationPendingNotice);
+      const notices: string[] = [];
+      if (missingTempColumn) notices.push(t.temperature.migrationPendingNotice);
+      if (missingOrgColumns) notices.push(t.organization.migrationPendingNotice);
+      if (notices.length > 0) {
+        setMigrationNotice(notices.join(' '));
       }
 
       setSavedBanner(true);
@@ -793,6 +839,16 @@ export function RecipeEditor({
         {/* ==================== STEP 1: INGREDIENTS ==================== */}
         {activeStep === 1 && (
           <div className="space-y-6">
+            {variationSeed && !recipe?.id && (
+              <div className="flex items-center gap-2.5 rounded-2xl border border-[#B7E4C7] bg-[#E7F0EA] px-4 py-3 text-sm text-[#1B4332]">
+                <GitBranch className="h-4 w-4 shrink-0 text-[#2D6A4F]" />
+                <span>
+                  {t.organization.creatingVariationBanner}{' '}
+                  <strong>{variationSeed.sourceRecipe.nombre}</strong>.
+                </span>
+              </div>
+            )}
+
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-[#2D6A4F]">
                 {stepLabelWord} 1 {t.editor.stepOfTotal.toUpperCase()}
@@ -805,8 +861,8 @@ export function RecipeEditor({
               </p>
             </div>
 
-            {/* Card 1: Recipe Name (required) + Optional Notes */}
-            <section className="rounded-2xl border border-[#E3E8E2] bg-white p-5 sm:p-6 shadow-xs space-y-4">
+            {/* Card 1: Recipe Name (required), Category, Status & Optional Variation/Notes */}
+            <section className="rounded-2xl border border-[#E3E8E2] bg-white p-5 sm:p-6 shadow-xs space-y-5">
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <label
@@ -848,7 +904,78 @@ export function RecipeEditor({
                 )}
               </div>
 
-              <div>
+              {/* Clean 2-column row: Category + Lifecycle Status (Approved / Testing / To Try) */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-end">
+                <div>
+                  <label
+                    htmlFor="recipe-category"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1F2933]"
+                  >
+                    <Tag className="h-3.5 w-3.5 text-[#2D6A4F]" />
+                    <span>{t.organization.categoryLabel}</span>
+                  </label>
+                  <select
+                    id="recipe-category"
+                    value={categoria ?? ''}
+                    onChange={(e) => {
+                      setCategoria(
+                        e.target.value === ''
+                          ? null
+                          : (e.target.value as RecipeCategory)
+                      );
+                      setSavedBanner(false);
+                    }}
+                    className="mt-2 min-h-[44px] w-full rounded-xl border border-[#D6DFD8] bg-white px-3.5 py-2.5 text-sm font-medium text-[#1F2933] focus:border-[#2D6A4F] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/20"
+                  >
+                    <option value="">{t.organization.noCategory}</option>
+                    {RECIPE_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {t.organization.categories[cat]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1F2933]">
+                    <FlaskConical className="h-3.5 w-3.5 text-[#2D6A4F]" />
+                    <span>{t.organization.statusLabel}</span>
+                  </span>
+                  <div
+                    role="group"
+                    aria-label={t.organization.statusLabel}
+                    className="mt-2 grid min-h-[44px] grid-cols-3 rounded-xl border border-[#DCE5DF] bg-[#F3F5F1] p-1"
+                  >
+                    {RECIPE_STATUSES.map((st) => {
+                      const isActive = estado === st;
+                      return (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => {
+                            setEstado(st);
+                            setSavedBanner(false);
+                          }}
+                          aria-pressed={isActive}
+                          className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                            isActive
+                              ? st === 'approved'
+                                ? 'bg-[#1B4332] text-white shadow-xs'
+                                : st === 'testing'
+                                  ? 'bg-amber-600 text-white shadow-xs'
+                                  : 'bg-sky-700 text-white shadow-xs'
+                              : 'text-[#52606D] hover:text-[#1F2933]'
+                          }`}
+                        >
+                          {t.organization.statuses[st]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-[#EDF1EC] pt-4">
                 <button
                   type="button"
                   onClick={() => setShowNotes((prev) => !prev)}
@@ -858,24 +985,98 @@ export function RecipeEditor({
                 </button>
 
                 {showNotes && (
-                  <div className="mt-2.5">
-                    <label
-                      htmlFor="recipe-description"
-                      className="block text-sm font-medium text-[#52606D]"
-                    >
-                      {t.editor.descriptionLabel}
-                    </label>
-                    <textarea
-                      id="recipe-description"
-                      rows={2}
-                      value={descripcion}
-                      onChange={(e) => {
-                        setDescripcion(e.target.value);
-                        setSavedBanner(false);
-                      }}
-                      placeholder={t.editor.descriptionPlaceholder}
-                      className="mt-1.5 w-full rounded-xl border border-[#D6DFD8] bg-white px-4 py-2.5 text-sm text-[#1F2933] placeholder:text-[#9AA5B1] focus:border-[#2D6A4F] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/20"
-                    />
+                  <div className="mt-4 space-y-4">
+                    <div>
+                      <label
+                        htmlFor="recipe-description"
+                        className="block text-sm font-medium text-[#52606D]"
+                      >
+                        {t.editor.descriptionLabel}
+                      </label>
+                      <textarea
+                        id="recipe-description"
+                        rows={2}
+                        value={descripcion}
+                        onChange={(e) => {
+                          setDescripcion(e.target.value);
+                          setSavedBanner(false);
+                        }}
+                        placeholder={t.editor.descriptionPlaceholder}
+                        className="mt-1.5 w-full rounded-xl border border-[#D6DFD8] bg-white px-4 py-2.5 text-sm text-[#1F2933] placeholder:text-[#9AA5B1] focus:border-[#2D6A4F] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/20"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="recipe-parent"
+                          className="block text-sm font-medium text-[#52606D]"
+                        >
+                          {t.organization.parentRecipeLabel}
+                        </label>
+                        <select
+                          id="recipe-parent"
+                          value={parentRecipeId ?? ''}
+                          onChange={(e) => {
+                            setParentRecipeId(e.target.value || null);
+                            setSavedBanner(false);
+                          }}
+                          className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6DFD8] bg-white px-3.5 py-2 text-sm text-[#1F2933] focus:border-[#2D6A4F] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/20"
+                        >
+                          <option value="">{t.organization.noParentRecipe}</option>
+                          {allRecipes
+                            .filter((candidate) => candidate.id !== recipe?.id)
+                            .map((candidate) => (
+                              <option key={candidate.id} value={candidate.id}>
+                                {candidate.nombre}
+                                {candidate.etiqueta_version
+                                  ? ` (${candidate.etiqueta_version})`
+                                  : ''}
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="recipe-version-label"
+                          className="block text-sm font-medium text-[#52606D]"
+                        >
+                          {t.organization.versionLabelField}
+                        </label>
+                        <input
+                          id="recipe-version-label"
+                          type="text"
+                          value={etiquetaVersion}
+                          onChange={(e) => {
+                            setEtiquetaVersion(e.target.value);
+                            setSavedBanner(false);
+                          }}
+                          placeholder={t.organization.versionLabelPlaceholder}
+                          className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6DFD8] bg-white px-3.5 py-2 text-sm text-[#1F2933] placeholder:text-[#9AA5B1] focus:border-[#2D6A4F] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/20"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="recipe-variation-notes"
+                        className="block text-sm font-medium text-[#52606D]"
+                      >
+                        {t.organization.variationNotesLabel}
+                      </label>
+                      <textarea
+                        id="recipe-variation-notes"
+                        rows={2}
+                        value={notasVariacion}
+                        onChange={(e) => {
+                          setNotasVariacion(e.target.value);
+                          setSavedBanner(false);
+                        }}
+                        placeholder={t.organization.variationNotesPlaceholder}
+                        className="mt-1.5 w-full rounded-xl border border-[#D6DFD8] bg-white px-4 py-2.5 text-sm text-[#1F2933] placeholder:text-[#9AA5B1] focus:border-[#2D6A4F] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/20"
+                      />
+                    </div>
                   </div>
                 )}
               </div>

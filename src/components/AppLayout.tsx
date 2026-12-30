@@ -13,6 +13,7 @@ import {
   ChefHat,
   ChevronDown,
   ChevronRight,
+  FlaskConical,
   LogOut,
   Menu,
   Package,
@@ -24,7 +25,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { LanguageToggle } from './LanguageToggle';
 import { TemperatureConverterPopover } from './TemperatureConverterPopover';
 
-export type ActiveModule = 'recipes' | 'pantry' | 'catalog';
+export type ActiveModule = 'recipes' | 'lab' | 'pantry' | 'catalog';
 
 export interface TopBarBreadcrumb {
   parentLabel: string;
@@ -37,6 +38,8 @@ interface AppLayoutProps {
   onSelectModule: (module: ActiveModule) => void;
   userEmail: string;
   onSignOut: () => void;
+  /** Count of recipes currently in Kitchen Lab (to_try / testing) for subtle sidebar badge */
+  labCount?: number;
   /** Optional contextual breadcrumb displayed on the left of the persistent top navbar */
   breadcrumb?: TopBarBreadcrumb | null;
   children: ReactNode;
@@ -77,6 +80,7 @@ export function AppLayout({
   onSelectModule,
   userEmail,
   onSignOut,
+  labCount = 0,
   breadcrumb = null,
   children,
 }: AppLayoutProps) {
@@ -93,8 +97,15 @@ export function AppLayout({
     id: ActiveModule;
     label: string;
     icon: typeof UtensilsCrossed;
+    badge?: number;
   }> = [
     { id: 'recipes', label: t.nav.myRecipes, icon: UtensilsCrossed },
+    {
+      id: 'lab',
+      label: t.nav.kitchenLab,
+      icon: FlaskConical,
+      badge: labCount > 0 ? labCount : undefined,
+    },
     { id: 'pantry', label: t.nav.ingredientPantry, icon: Package },
     { id: 'catalog', label: t.nav.tcaCatalog, icon: BookOpen },
   ];
@@ -180,18 +191,31 @@ export function AppLayout({
                       type="button"
                       onClick={() => handleNavigate(item.id)}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-all cursor-pointer ${
+                      className={`flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-sm transition-all cursor-pointer ${
                         isActive
                           ? 'bg-white font-semibold text-[#1B4332] shadow-sm'
                           : 'font-medium text-white/85 hover:bg-white/10 hover:text-white'
                       }`}
                     >
-                      <Icon
-                        className={`h-4 w-4 shrink-0 ${
-                          isActive ? 'text-[#2D6A4F]' : 'text-[#B7E4C7]'
-                        }`}
-                      />
-                      <span className="truncate">{item.label}</span>
+                      <span className="flex min-w-0 items-center gap-3">
+                        <Icon
+                          className={`h-4 w-4 shrink-0 ${
+                            isActive ? 'text-[#2D6A4F]' : 'text-[#B7E4C7]'
+                          }`}
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {typeof item.badge === 'number' && (
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                            isActive
+                              ? 'bg-[#E7F0EA] text-[#1B4332]'
+                              : 'bg-white/15 text-[#D8F3DC]'
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
                     </button>
                   </li>
                 );

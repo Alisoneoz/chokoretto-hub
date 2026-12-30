@@ -7,6 +7,19 @@ export type Language = 'es' | 'en';
 
 export type IngredientSourceType = 'tca' | 'custom';
 
+export type RecipeCategory =
+  | 'cakes'
+  | 'pies_tarts'
+  | 'creams_fillings'
+  | 'cookies'
+  | 'chilled_desserts'
+  | 'base_doughs'
+  | 'frostings_glazes'
+  | 'bakery'
+  | 'other';
+
+export type RecipeStatus = 'approved' | 'testing' | 'to_try';
+
 /** Core nutrients required per 100 g edible portion */
 export interface CoreNutrients {
   calorias_kcal: number | null;
@@ -53,6 +66,11 @@ export interface Recipe {
   user_id: string;
   nombre: string;
   descripcion: string | null;
+  categoria: RecipeCategory | null;
+  estado: RecipeStatus;
+  parent_recipe_id: string | null;
+  etiqueta_version: string | null;
+  notas_variacion: string | null;
   peso_crudo_total_g: number;
   peso_horneado_final_g: number | null;
   temp_horno_c: number | null;
@@ -63,11 +81,16 @@ export interface Recipe {
   updated_at: string;
 }
 
-/** Insert payload for `public.recipes` (temp_horno_c is optional for unmigrated fallback) */
+/** Insert payload for `public.recipes` (post-MVP columns are optional for unmigrated fallback) */
 export interface RecipeInsert {
   user_id: string;
   nombre: string;
   descripcion: string | null;
+  categoria?: RecipeCategory | null;
+  estado?: RecipeStatus;
+  parent_recipe_id?: string | null;
+  etiqueta_version?: string | null;
+  notas_variacion?: string | null;
   peso_crudo_total_g: number;
   peso_horneado_final_g: number | null;
   temp_horno_c?: number | null;

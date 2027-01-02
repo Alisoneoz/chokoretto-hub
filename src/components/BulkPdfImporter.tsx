@@ -4,9 +4,11 @@ import {
   AlertTriangle,
   ArrowLeft,
   BookOpen,
+  Camera,
   Check,
   CheckCircle2,
   ChevronDown,
+  Cpu,
   FileText,
   FileUp,
   FlaskConical,
@@ -14,14 +16,25 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Sparkles,
   Thermometer,
   Trash2,
   X,
 } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
+import {
+  AiExtractionError,
+  extractRecipesWithAi,
+} from '../lib/aiRecipeExtractor';
 import { normalizeSearchText } from '../lib/ingredients';
 import { formatNumberDisplay, getIngredientDisplayName } from '../lib/nutrition';
 import { extractTextFromPdfFile } from '../lib/pdfExtractor';
+import {
+  compressImageFileToJpeg,
+  getPdfPageCount,
+  parsePageRangeInput,
+  renderPdfPagesToJpeg,
+} from '../lib/pdfPageRenderer';
 import {
   RECIPE_CATEGORIES,
   RECIPE_STATUSES,
@@ -46,7 +59,8 @@ import { CustomIngredientModal } from './CustomIngredientModal';
 import { UnifiedIngredientSearch } from './UnifiedIngredientSearch';
 
 type ImporterStage = 'upload' | 'review' | 'done';
-type InputTab = 'pdf' | 'paste';
+type ExtractionEngine = 'local' | 'ai';
+type InputTab = 'pdf' | 'photos' | 'paste';
 
 interface BulkPdfImporterProps {
   userId: string;
@@ -63,11 +77,12 @@ interface BulkPdfImporterProps {
 }
 
 /**
- * Bulk PDF Recipe Book Importer (Block F).
- * Extracts selectable text locally in the browser via lazy-loaded `pdfjs-dist`
- * (or pasted text), splits multi-recipe guides into reviewable drafts, matches
- * ingredients against `tca_venezuela` + `custom_ingredients`, flags household
- * units for gram confirmation, and batch-inserts confirmed recipes into Supabase.
+ * Hybrid All-Terrain Bulk Recipe Importer (Block F):
+ * - Local Mode (Free): Instant client-side extraction via lazy-loaded `pdfjs-dist` + local parser.
+ * - AI Mode (Gemini 2.5 Flash): Multimodal extraction via authenticated Supabase Edge Function
+ *   supporting complex PDF layouts, scanned PDFs, and recipe photos/screenshots, with a smart
+ *   page-range selector to save quota and skip covers/indexes.
+ * - Always keeps TCA/Pantry catalog matching & nutrition math 100% deterministic.
  */
 export function BulkPdfImporter({
   userId,
@@ -82,11 +97,21 @@ export function BulkPdfImporter({
   const { language, t } = useLanguage();
 
   const [stage, setStage] = useState<ImporterStage>('upload');
+  const [engine, setEngine] = useState<ExtractionEngine>('local');
   const [inputTab, setInputTab] = useState<InputTab>('pdf');
   const [dragActive, setDragActive] = useState(false);
 
-  // Extraction state
+  // Selected PDF + Page Range staging (before extraction starts)
+  const [selectedPdfFile, setSelectedPdfFile] = useState<File | null>(null);
+  const [selectedPdfPageCount, setSelectedPdfPageCount] = useState<number | null>(null);
+  const [pageRangeInput, setPageRangeInput] = useState('');
+
+  // Selected Photo files (AI mode)
+  const [selectedPhotos, setSelectedPhotos] = useState<File[]>([]);
+
+  // Extraction progress state
   const [extracting, setExtracting] = useState(false);
+  const [progressPhase, setProgressPhase] = useState<'local' | 'render' | 'ai'>('local');
   const [extractProgress, setExtractProgress] = useState<{
     current: number;
     total: number;
@@ -95,6 +120,7 @@ export function BulkPdfImporter({
   const [pastedText, setPastedText] = useState('');
   const [scannedWarning, setScannedWarning] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showFallbackToLocal, setShowFallbackToLocal] = useState(false);
 
   // Review staging state
   const [drafts, setDrafts] = useState<ParsedRecipeDraft[]>([]);
@@ -130,8 +156,14 @@ export function BulkPdfImporter({
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const extractAbortRef = useRef<AbortController | null>(null);
   const cancelImportRef = useRef(false);
+
+  const pageRangeState = useMemo(() => {
+    if (!selectedPdfPageCount) return { pages: [] as number[], isValid: true };
+    return parsePageRangeInput(pageRangeInput, selectedPdfPageCount);
+  }, [pageRangeInput, selectedPdfPageCount]);
 
   const selectedDrafts = useMemo(
     () => drafts.filter((d) => d.selected && d.title.trim().length > 0),
@@ -155,62 +187,262 @@ export function BulkPdfImporter({
       .slice(0, 18);
   }, [pickingTarget, pickerQuery, allIngredients]);
 
+  function handleSwitchEngine(nextEngine: ExtractionEngine) {
+    setEngine(nextEngine);
+    setErrorMessage(null);
+    setShowFallbackToLocal(false);
+    setScannedWarning(false);
+
+    if (nextEngine === 'ai' && inputTab === 'paste') {
+      setInputTab('pdf');
+    } else if (nextEngine === 'local' && inputTab === 'photos') {
+      setInputTab('pdf');
+    }
+  }
+
   function transitionToReview(parsed: ParsedRecipeDraft[]) {
     if (parsed.length === 0) {
       setErrorMessage(t.pdfImport.noRecipesDetected);
       return;
     }
     setErrorMessage(null);
+    setShowFallbackToLocal(false);
     setDrafts(parsed);
-    // Auto-expand the first recipe so the baker immediately sees how mapping works
     setExpandedDraftIds(new Set([parsed[0].localId]));
     setStage('review');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  async function processPdfFile(file: File) {
+  async function handleSelectPdfFile(file: File) {
+    setErrorMessage(null);
+    setScannedWarning(false);
+    setShowFallbackToLocal(false);
+    setSelectedPdfFile(file);
+    setSourceFileName(file.name);
+    setPageRangeInput('');
+
+    try {
+      const count = await getPdfPageCount(file);
+      setSelectedPdfPageCount(count);
+    } catch (err) {
+      setSelectedPdfFile(null);
+      setSelectedPdfPageCount(null);
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Error reading PDF metadata'
+      );
+    }
+  }
+
+  function handlePdfInputChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (file) {
+      void handleSelectPdfFile(file);
+    }
+    event.target.value = '';
+  }
+
+  function handlePhotosInputChange(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []).filter((f) =>
+      ['image/jpeg', 'image/png', 'image/webp'].includes(f.type)
+    );
+    if (files.length > 0) {
+      setErrorMessage(null);
+      setShowFallbackToLocal(false);
+      setSelectedPhotos((prev) => [...prev, ...files].slice(0, 12));
+    }
+    event.target.value = '';
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setDragActive(false);
+    const files = Array.from(event.dataTransfer.files ?? []);
+    if (files.length === 0) return;
+
+    if (inputTab === 'photos') {
+      const imgs = files.filter((f) =>
+        ['image/jpeg', 'image/png', 'image/webp'].includes(f.type)
+      );
+      if (imgs.length > 0) {
+        setSelectedPhotos((prev) => [...prev, ...imgs].slice(0, 12));
+      }
+      return;
+    }
+
+    const pdf = files.find(
+      (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
+    );
+    if (pdf) {
+      void handleSelectPdfFile(pdf);
+    }
+  }
+
+  async function handleStartPdfExtraction(engineOverride?: ExtractionEngine) {
+    if (!selectedPdfFile || !pageRangeState.isValid || pageRangeState.pages.length === 0) {
+      return;
+    }
+
+    const activeEngine = engineOverride ?? engine;
+
     extractAbortRef.current?.abort();
     const controller = new AbortController();
     extractAbortRef.current = controller;
 
     setErrorMessage(null);
     setScannedWarning(false);
-    setSourceFileName(file.name);
+    setShowFallbackToLocal(false);
     setExtracting(true);
-    setExtractProgress({ current: 1, total: 1 });
+    setSourceFileName(selectedPdfFile.name);
 
     try {
-      const extracted = await extractTextFromPdfFile(
-        file,
-        (current, total) => {
-          setExtractProgress({ current, total });
-        },
-        controller.signal
-      );
+      if (activeEngine === 'local') {
+        setProgressPhase('local');
+        setExtractProgress({ current: 1, total: pageRangeState.pages.length });
 
-      if (controller.signal.aborted) return;
+        const extracted = await extractTextFromPdfFile(
+          selectedPdfFile,
+          (current, total) => setExtractProgress({ current, total }),
+          controller.signal,
+          pageRangeState.pages
+        );
 
-      if (extracted.likelyScanned) {
-        setScannedWarning(true);
-        setExtracting(false);
-        return;
-      }
+        if (controller.signal.aborted) return;
 
-      const parsed = parseRecipesFromText(extracted.text, allIngredients);
-      if (parsed.length === 0) {
-        setPastedText(extracted.text);
-        setErrorMessage(t.pdfImport.noRecipesDetected);
+        if (extracted.likelyScanned) {
+          setScannedWarning(true);
+          return;
+        }
+
+        const parsed = parseRecipesFromText(extracted.text, allIngredients);
+        if (parsed.length === 0) {
+          setPastedText(extracted.text);
+          setErrorMessage(t.pdfImport.noRecipesDetected);
+        } else {
+          transitionToReview(parsed);
+        }
       } else {
-        transitionToReview(parsed);
+        // AI Mode: render selected PDF pages to lightweight JPEGs, then invoke Edge Function
+        setProgressPhase('render');
+        setExtractProgress({ current: 1, total: pageRangeState.pages.length });
+
+        const renderedPages = await renderPdfPagesToJpeg(
+          selectedPdfFile,
+          pageRangeState.pages,
+          (current, total) => setExtractProgress({ current, total }),
+          controller.signal
+        );
+
+        if (controller.signal.aborted) return;
+
+        setProgressPhase('ai');
+        setExtractProgress({ current: 1, total: renderedPages.length });
+
+        const draftsFromAi = await extractRecipesWithAi({
+          pages: renderedPages,
+          catalog: allIngredients,
+          language,
+          onProgress: (current, total) => setExtractProgress({ current, total }),
+          signal: controller.signal,
+        });
+
+        if (controller.signal.aborted) return;
+        transitionToReview(draftsFromAi);
       }
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        setSourceFileName(null);
+      if (
+        (err instanceof DOMException && err.name === 'AbortError') ||
+        (err instanceof AiExtractionError && err.code === 'ABORTED')
+      ) {
         return;
       }
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Error reading PDF file'
-      );
+
+      if (err instanceof AiExtractionError) {
+        if (err.code === 'AI_NOT_CONFIGURED') {
+          setErrorMessage(t.pdfImport.aiNotConfiguredError);
+          setShowFallbackToLocal(true);
+        } else if (err.code === 'FUNCTION_UNAVAILABLE') {
+          setErrorMessage(t.pdfImport.aiFunctionMissingError);
+          setShowFallbackToLocal(true);
+        } else if (err.code === 'AI_RATE_LIMITED') {
+          setErrorMessage(t.pdfImport.aiRateLimitedError);
+        } else {
+          setErrorMessage(err.message);
+        }
+        return;
+      }
+
+      setErrorMessage(err instanceof Error ? err.message : 'Error reading PDF file');
+    } finally {
+      if (extractAbortRef.current === controller) {
+        extractAbortRef.current = null;
+      }
+      setExtracting(false);
+      setExtractProgress(null);
+    }
+  }
+
+  async function handleStartPhotosExtraction() {
+    if (selectedPhotos.length === 0) return;
+
+    extractAbortRef.current?.abort();
+    const controller = new AbortController();
+    extractAbortRef.current = controller;
+
+    setErrorMessage(null);
+    setShowFallbackToLocal(false);
+    setExtracting(true);
+    setSourceFileName(
+      selectedPhotos.length === 1
+        ? selectedPhotos[0].name
+        : `${selectedPhotos.length} fotos`
+    );
+
+    try {
+      setProgressPhase('render');
+      setExtractProgress({ current: 1, total: selectedPhotos.length });
+
+      const compressed = [];
+      for (let i = 0; i < selectedPhotos.length; i++) {
+        if (controller.signal.aborted) return;
+        setExtractProgress({ current: i + 1, total: selectedPhotos.length });
+        compressed.push(await compressImageFileToJpeg(selectedPhotos[i], i + 1));
+      }
+
+      setProgressPhase('ai');
+      setExtractProgress({ current: 1, total: compressed.length });
+
+      const draftsFromAi = await extractRecipesWithAi({
+        pages: compressed,
+        catalog: allIngredients,
+        language,
+        onProgress: (current, total) => setExtractProgress({ current, total }),
+        signal: controller.signal,
+      });
+
+      if (controller.signal.aborted) return;
+      transitionToReview(draftsFromAi);
+    } catch (err) {
+      if (
+        (err instanceof DOMException && err.name === 'AbortError') ||
+        (err instanceof AiExtractionError && err.code === 'ABORTED')
+      ) {
+        return;
+      }
+
+      if (err instanceof AiExtractionError) {
+        if (err.code === 'AI_NOT_CONFIGURED') {
+          setErrorMessage(t.pdfImport.aiNotConfiguredError);
+        } else if (err.code === 'FUNCTION_UNAVAILABLE') {
+          setErrorMessage(t.pdfImport.aiFunctionMissingError);
+        } else if (err.code === 'AI_RATE_LIMITED') {
+          setErrorMessage(t.pdfImport.aiRateLimitedError);
+        } else {
+          setErrorMessage(err.message);
+        }
+        return;
+      }
+
+      setErrorMessage(err instanceof Error ? err.message : 'Error reading photos');
     } finally {
       if (extractAbortRef.current === controller) {
         extractAbortRef.current = null;
@@ -225,24 +457,6 @@ export function BulkPdfImporter({
     extractAbortRef.current = null;
     setExtracting(false);
     setExtractProgress(null);
-    setSourceFileName(null);
-  }
-
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (file) {
-      void processPdfFile(file);
-    }
-    event.target.value = '';
-  }
-
-  function handleDrop(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault();
-    setDragActive(false);
-    const file = event.dataTransfer.files?.[0];
-    if (file && (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf'))) {
-      void processPdfFile(file);
-    }
   }
 
   function handleAnalyzePastedText() {
@@ -434,9 +648,17 @@ export function BulkPdfImporter({
     setExpandedDraftIds(new Set());
     setPickingTarget(null);
     setErrorMessage(null);
+    setShowFallbackToLocal(false);
     setScannedWarning(false);
     setImportedSummary(null);
   }
+
+  const progressLabel =
+    progressPhase === 'render'
+      ? t.pdfImport.renderingProgress
+      : progressPhase === 'ai'
+        ? t.pdfImport.aiExtractingProgress
+        : t.pdfImport.extractingProgress;
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6 pb-10">
@@ -445,7 +667,7 @@ export function BulkPdfImporter({
         <div>
           <button
             type="button"
-            onClick={onBack}
+            onClick={handleCancelAll}
             className="mb-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold text-[#52606D] transition-colors hover:bg-white/80 hover:text-[#1B4332] lg:hidden cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4 text-[#2D6A4F]" />
@@ -461,125 +683,242 @@ export function BulkPdfImporter({
         </div>
 
         <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#E7F0EA] px-3.5 py-1.5 text-xs font-semibold text-[#1B4332]">
-          <ShieldCheck className="h-3.5 w-3.5 text-[#2D6A4F]" />
-          <span>{t.pdfImport.privacyBadge}</span>
+          {engine === 'ai' ? (
+            <Sparkles className="h-3.5 w-3.5 text-[#2D6A4F]" />
+          ) : (
+            <ShieldCheck className="h-3.5 w-3.5 text-[#2D6A4F]" />
+          )}
+          <span>
+            {engine === 'ai' ? t.pdfImport.engineAiTitle : t.pdfImport.privacyBadge}
+          </span>
         </span>
       </div>
 
-      {/* Global error banner */}
+      {/* Global error banner (+ optional 1-click fallback to Local Mode) */}
       {errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3.5 text-sm text-rose-900"
+          className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3.5 text-sm text-rose-900 sm:flex-row sm:items-center sm:justify-between"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-          <span>{errorMessage}</span>
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <span>{errorMessage}</span>
+          </div>
+          {showFallbackToLocal && selectedPdfFile && (
+            <button
+              type="button"
+              onClick={() => {
+                handleSwitchEngine('local');
+                void handleStartPdfExtraction('local');
+              }}
+              className="shrink-0 rounded-full bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#143326] cursor-pointer"
+            >
+              {t.pdfImport.switchToLocalButton}
+            </button>
+          )}
         </div>
       )}
 
-      {/* ==================== STAGE 1: UPLOAD PDF OR PASTE TEXT ==================== */}
+      {/* ==================== STAGE 1: ENGINE + UPLOAD ==================== */}
       {stage === 'upload' && (
-        <section className="rounded-2xl border border-[#E3E8E2] bg-white p-5 sm:p-6 shadow-xs space-y-5">
-          {/* Input method segmented pill */}
-          <div
-            role="group"
-            className="inline-flex items-center rounded-full border border-[#DCE5DF] bg-[#F3F5F1] p-1"
-          >
+        <div className="space-y-5">
+          {/* Hybrid Engine Mode Selector (Local Free vs AI Gemini Flash) */}
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <button
               type="button"
-              onClick={() => {
-                setInputTab('pdf');
-                setErrorMessage(null);
-              }}
-              aria-pressed={inputTab === 'pdf'}
-              className={`inline-flex min-h-[38px] items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition-all cursor-pointer ${
-                inputTab === 'pdf'
-                  ? 'bg-[#1B4332] text-white shadow-xs'
-                  : 'text-[#52606D] hover:text-[#1B4332]'
+              disabled={extracting}
+              onClick={() => handleSwitchEngine('local')}
+              aria-pressed={engine === 'local'}
+              className={`flex items-start gap-3.5 rounded-2xl border p-4 text-left transition-all cursor-pointer disabled:opacity-60 ${
+                engine === 'local'
+                  ? 'border-[#1B4332] bg-[#E7F0EA]/65 shadow-xs'
+                  : 'border-[#E3E8E2] bg-white hover:border-[#2D6A4F]/50'
               }`}
             >
-              <FileUp className="h-4 w-4" />
-              <span>{t.pdfImport.tabUploadPdf}</span>
+              <span
+                className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                  engine === 'local'
+                    ? 'bg-[#1B4332] text-white'
+                    : 'bg-[#F3F5F1] text-[#2D6A4F]'
+                }`}
+              >
+                <Cpu className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#1F2933]">
+                  {t.pdfImport.engineLocalTitle}
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-[#52606D]">
+                  {t.pdfImport.engineLocalDesc}
+                </p>
+              </div>
             </button>
+
             <button
               type="button"
-              onClick={() => {
-                setInputTab('paste');
-                setErrorMessage(null);
-              }}
-              aria-pressed={inputTab === 'paste'}
-              className={`inline-flex min-h-[38px] items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition-all cursor-pointer ${
-                inputTab === 'paste'
-                  ? 'bg-[#1B4332] text-white shadow-xs'
-                  : 'text-[#52606D] hover:text-[#1B4332]'
+              disabled={extracting}
+              onClick={() => handleSwitchEngine('ai')}
+              aria-pressed={engine === 'ai'}
+              className={`flex items-start gap-3.5 rounded-2xl border p-4 text-left transition-all cursor-pointer disabled:opacity-60 ${
+                engine === 'ai'
+                  ? 'border-[#1B4332] bg-[#E7F0EA]/65 shadow-xs'
+                  : 'border-[#E3E8E2] bg-white hover:border-[#2D6A4F]/50'
               }`}
             >
-              <FileText className="h-4 w-4" />
-              <span>{t.pdfImport.tabPasteText}</span>
+              <span
+                className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                  engine === 'ai'
+                    ? 'bg-[#1B4332] text-white'
+                    : 'bg-[#F3F5F1] text-[#2D6A4F]'
+                }`}
+              >
+                <Sparkles className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#1F2933]">
+                  {t.pdfImport.engineAiTitle}
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-[#52606D]">
+                  {t.pdfImport.engineAiDesc}
+                </p>
+              </div>
             </button>
           </div>
 
-          {inputTab === 'pdf' ? (
-            <div className="space-y-4">
+          <section className="rounded-2xl border border-[#E3E8E2] bg-white p-5 sm:p-6 shadow-xs space-y-5">
+            {/* Input method segmented pill */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragActive(true);
-                }}
-                onDragLeave={() => setDragActive(false)}
-                onDrop={handleDrop}
-                onClick={() => !extracting && fileInputRef.current?.click()}
-                className={`rounded-2xl border-2 border-dashed px-6 py-14 text-center transition-colors ${
-                  extracting ? 'cursor-wait' : 'cursor-pointer'
-                } ${
-                  dragActive
-                    ? 'border-[#1B4332] bg-[#E7F0EA]/60'
-                    : 'border-[#CBD7D0] bg-[#F7F8F5] hover:border-[#2D6A4F] hover:bg-[#E7F0EA]/35'
-                }`}
+                role="group"
+                className="inline-flex items-center rounded-full border border-[#DCE5DF] bg-[#F3F5F1] p-1"
               >
+                <button
+                  type="button"
+                  disabled={extracting}
+                  onClick={() => {
+                    setInputTab('pdf');
+                    setErrorMessage(null);
+                  }}
+                  aria-pressed={inputTab === 'pdf'}
+                  className={`inline-flex min-h-[38px] items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition-all cursor-pointer ${
+                    inputTab === 'pdf'
+                      ? 'bg-[#1B4332] text-white shadow-xs'
+                      : 'text-[#52606D] hover:text-[#1B4332]'
+                  }`}
+                >
+                  <FileUp className="h-4 w-4" />
+                  <span>{t.pdfImport.tabUploadPdf}</span>
+                </button>
+
+                {engine === 'ai' ? (
+                  <button
+                    type="button"
+                    disabled={extracting}
+                    onClick={() => {
+                      setInputTab('photos');
+                      setErrorMessage(null);
+                    }}
+                    aria-pressed={inputTab === 'photos'}
+                    className={`inline-flex min-h-[38px] items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition-all cursor-pointer ${
+                      inputTab === 'photos'
+                        ? 'bg-[#1B4332] text-white shadow-xs'
+                        : 'text-[#52606D] hover:text-[#1B4332]'
+                    }`}
+                  >
+                    <Camera className="h-4 w-4" />
+                    <span>{t.pdfImport.tabUploadPhotos}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={extracting}
+                    onClick={() => {
+                      setInputTab('paste');
+                      setErrorMessage(null);
+                    }}
+                    aria-pressed={inputTab === 'paste'}
+                    className={`inline-flex min-h-[38px] items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition-all cursor-pointer ${
+                      inputTab === 'paste'
+                        ? 'bg-[#1B4332] text-white shadow-xs'
+                        : 'text-[#52606D] hover:text-[#1B4332]'
+                    }`}
+                  >
+                    <FileText className="h-4 w-4" />
+                    <span>{t.pdfImport.tabPasteText}</span>
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCancelAll}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#E3E8E2] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#52606D] transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+                <span>{t.common.cancel}</span>
+              </button>
+            </div>
+
+            {/* Active Extraction Progress Panel */}
+            {extracting && extractProgress ? (
+              <div className="rounded-2xl border border-[#DCE5DF] bg-[#F7F8F5] px-6 py-12 text-center space-y-3.5">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E7F0EA] text-[#1B4332]">
+                  {engine === 'ai' ? (
+                    <Sparkles className="h-6 w-6 animate-pulse" />
+                  ) : (
+                    <FileUp className="h-6 w-6 animate-pulse" />
+                  )}
+                </div>
+                <p className="text-base font-bold text-[#1B4332]">
+                  {progressLabel} {extractProgress.current} / {extractProgress.total}…
+                </p>
+                <div className="mx-auto h-2 w-72 max-w-full overflow-hidden rounded-full bg-[#DCE5DF]">
+                  <div
+                    className="h-full rounded-full bg-[#1B4332] transition-all"
+                    style={{
+                      width: `${Math.round(
+                        (extractProgress.current / Math.max(extractProgress.total, 1)) * 100
+                      )}%`,
+                    }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCancelExtraction}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#D6DFD8] bg-white px-4 py-1.5 text-xs font-semibold text-[#52606D] transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  <span>{t.pdfImport.cancelExtractionButton}</span>
+                </button>
+              </div>
+            ) : inputTab === 'pdf' ? (
+              <div className="space-y-4">
                 <input
                   ref={fileInputRef}
                   type="file"
                   accept=".pdf,application/pdf"
-                  onChange={handleFileChange}
+                  onChange={handlePdfInputChange}
                   className="hidden"
                 />
 
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E7F0EA] text-[#1B4332]">
-                  <FileUp className="h-7 w-7" />
-                </div>
-
-                {extracting && extractProgress ? (
-                  <div className="mt-4 space-y-3">
-                    <p className="text-base font-bold text-[#1B4332]">
-                      {t.pdfImport.extractingProgress} {extractProgress.current} /{' '}
-                      {extractProgress.total}…
-                    </p>
-                    <div className="mx-auto h-2 w-64 max-w-full overflow-hidden rounded-full bg-[#DCE5DF]">
-                      <div
-                        className="h-full rounded-full bg-[#1B4332] transition-all"
-                        style={{
-                          width: `${Math.round(
-                            (extractProgress.current / Math.max(extractProgress.total, 1)) *
-                              100
-                          )}%`,
-                        }}
-                      />
+                {!selectedPdfFile ? (
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragActive(true);
+                    }}
+                    onDragLeave={() => setDragActive(false)}
+                    onDrop={handleDrop}
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`rounded-2xl border-2 border-dashed px-6 py-14 text-center transition-colors cursor-pointer ${
+                      dragActive
+                        ? 'border-[#1B4332] bg-[#E7F0EA]/60'
+                        : 'border-[#CBD7D0] bg-[#F7F8F5] hover:border-[#2D6A4F] hover:bg-[#E7F0EA]/35'
+                    }`}
+                  >
+                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E7F0EA] text-[#1B4332]">
+                      <FileUp className="h-7 w-7" />
                     </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleCancelExtraction();
-                      }}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#D6DFD8] bg-white px-4 py-1.5 text-xs font-semibold text-[#52606D] transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                      <span>{t.pdfImport.cancelExtractionButton}</span>
-                    </button>
-                  </div>
-                ) : (
-                  <>
                     <h2 className="mt-4 text-lg font-bold text-[#1F2933]">
                       {t.pdfImport.dropzoneTitle}
                     </h2>
@@ -597,69 +936,256 @@ export function BulkPdfImporter({
                       <FileUp className="h-4 w-4" />
                       <span>{t.pdfImport.selectFileButton}</span>
                     </button>
-                  </>
-                )}
-              </div>
+                  </div>
+                ) : (
+                  /* Selected PDF Card + Smart Page Range Selector */
+                  <div className="rounded-2xl border border-[#DCE5DF] bg-[#F7F8F5] p-5 space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1B4332] text-white">
+                          <FileText className="h-5 w-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm sm:text-base font-bold text-[#1F2933]">
+                            {selectedPdfFile.name}
+                          </p>
+                          {selectedPdfPageCount !== null && (
+                            <p className="text-xs font-semibold tabular-nums text-[#2D6A4F]">
+                              {selectedPdfPageCount} {t.pdfImport.pageCountBadge}
+                            </p>
+                          )}
+                        </div>
+                      </div>
 
-              {scannedWarning && (
-                <div
-                  role="alert"
-                  className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex items-start gap-2.5">
-                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="rounded-full border border-[#D6DFD8] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#52606D] hover:border-[#2D6A4F] hover:text-[#1B4332] cursor-pointer"
+                      >
+                        {t.pdfImport.changeFileButton}
+                      </button>
+                    </div>
+
+                    {/* Page range selector */}
                     <div>
-                      <p className="font-bold text-amber-900">
-                        {t.pdfImport.scannedWarningTitle}
-                      </p>
-                      <p className="mt-0.5 text-xs leading-relaxed text-amber-800">
-                        {t.pdfImport.scannedWarningBody}
-                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label
+                          htmlFor="pdf-page-range"
+                          className="text-sm font-semibold text-[#1F2933]"
+                        >
+                          {t.pdfImport.pageRangeLabel}
+                        </label>
+                        {pageRangeState.isValid && selectedPdfPageCount !== null && (
+                          <span className="rounded-full bg-[#E7F0EA] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[#1B4332]">
+                            {pageRangeState.pages.length} {t.pdfImport.selectedPagesSummary}
+                          </span>
+                        )}
+                      </div>
+                      <input
+                        id="pdf-page-range"
+                        type="text"
+                        value={pageRangeInput}
+                        onChange={(e) => setPageRangeInput(e.target.value)}
+                        placeholder={t.pdfImport.pageRangePlaceholder}
+                        className={`mt-2 min-h-[44px] w-full rounded-xl border bg-white px-4 py-2.5 text-sm text-[#1F2933] placeholder:text-[#9AA5B1] focus:outline-none focus:ring-2 ${
+                          !pageRangeState.isValid
+                            ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-200'
+                            : 'border-[#D6DFD8] focus:border-[#2D6A4F] focus:ring-[#2D6A4F]/20'
+                        }`}
+                      />
+                      {!pageRangeState.isValid ? (
+                        <p role="alert" className="mt-1.5 text-xs font-medium text-rose-600">
+                          {t.pdfImport.pageRangeInvalid}
+                        </p>
+                      ) : (
+                        <p className="mt-1.5 text-xs text-[#616E7C]">
+                          {t.pdfImport.pageRangeHelper}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={!pageRangeState.isValid || pageRangeState.pages.length === 0}
+                        onClick={() => void handleStartPdfExtraction()}
+                        className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#1B4332] px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#143326] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                      >
+                        {engine === 'ai' ? (
+                          <Sparkles className="h-4 w-4 text-[#B7E4C7]" />
+                        ) : (
+                          <FileUp className="h-4 w-4 text-[#B7E4C7]" />
+                        )}
+                        <span>
+                          {t.pdfImport.startExtractionButton} ({pageRangeState.pages.length})
+                        </span>
+                      </button>
                     </div>
                   </div>
+                )}
+
+                {scannedWarning && (
+                  <div
+                    role="alert"
+                    className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                      <div>
+                        <p className="font-bold text-amber-900">
+                          {t.pdfImport.scannedWarningTitle}
+                        </p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-amber-800">
+                          {t.pdfImport.scannedWarningBody}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleSwitchEngine('ai');
+                          void handleStartPdfExtraction('ai');
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#143326] cursor-pointer"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-[#B7E4C7]" />
+                        <span>{t.pdfImport.switchToAiButton}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setInputTab('paste')}
+                        className="rounded-full bg-amber-900 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800 cursor-pointer"
+                      >
+                        {t.pdfImport.switchToPasteButton}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : inputTab === 'photos' ? (
+              <div className="space-y-4">
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  onChange={handlePhotosInputChange}
+                  className="hidden"
+                />
+
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragActive(true);
+                  }}
+                  onDragLeave={() => setDragActive(false)}
+                  onDrop={handleDrop}
+                  onClick={() => photoInputRef.current?.click()}
+                  className={`rounded-2xl border-2 border-dashed px-6 py-12 text-center transition-colors cursor-pointer ${
+                    dragActive
+                      ? 'border-[#1B4332] bg-[#E7F0EA]/60'
+                      : 'border-[#CBD7D0] bg-[#F7F8F5] hover:border-[#2D6A4F] hover:bg-[#E7F0EA]/35'
+                  }`}
+                >
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E7F0EA] text-[#1B4332]">
+                    <Camera className="h-7 w-7" />
+                  </div>
+                  <h2 className="mt-4 text-lg font-bold text-[#1F2933]">
+                    {t.pdfImport.photosDropzoneTitle}
+                  </h2>
+                  <p className="mx-auto mt-1.5 max-w-md text-sm text-[#52606D]">
+                    {t.pdfImport.photosDropzoneSubtitle}
+                  </p>
                   <button
                     type="button"
-                    onClick={() => setInputTab('paste')}
-                    className="shrink-0 rounded-full bg-amber-900 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800 cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      photoInputRef.current?.click();
+                    }}
+                    className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#1B4332] px-6 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#143326] cursor-pointer"
                   >
-                    {t.pdfImport.switchToPasteButton}
+                    <Camera className="h-4 w-4" />
+                    <span>{t.pdfImport.selectPhotosButton}</span>
                   </button>
                 </div>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div>
-                <label
-                  htmlFor="paste-recipes-textarea"
-                  className="block text-sm font-semibold text-[#1F2933]"
-                >
-                  {t.pdfImport.pasteLabel}
-                </label>
-                <textarea
-                  id="paste-recipes-textarea"
-                  rows={10}
-                  value={pastedText}
-                  onChange={(e) => setPastedText(e.target.value)}
-                  placeholder={t.pdfImport.pastePlaceholder}
-                  className="mt-2 w-full rounded-2xl border border-[#D6DFD8] bg-white p-4 font-mono text-sm leading-relaxed text-[#1F2933] placeholder:font-sans placeholder:text-[#9AA5B1] focus:border-[#2D6A4F] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/20"
-                />
-              </div>
 
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  disabled={!pastedText.trim()}
-                  onClick={handleAnalyzePastedText}
-                  className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#1B4332] px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#143326] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-                >
-                  <FileText className="h-4 w-4" />
-                  <span>{t.pdfImport.analyzeTextButton}</span>
-                </button>
+                {selectedPhotos.length > 0 && (
+                  <div className="space-y-3">
+                    <ul className="divide-y divide-[#EDF1EC] rounded-2xl border border-[#E3E8E2] bg-white">
+                      {selectedPhotos.map((photo, idx) => (
+                        <li
+                          key={`${photo.name}-${idx}`}
+                          className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
+                        >
+                          <span className="truncate font-medium text-[#1F2933]">
+                            {idx + 1}. {photo.name}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedPhotos((prev) =>
+                                prev.filter((_, i) => i !== idx)
+                              )
+                            }
+                            aria-label={t.common.delete}
+                            className="rounded-lg p-1.5 text-[#7B8794] hover:bg-red-50 hover:text-red-600 cursor-pointer"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => void handleStartPhotosExtraction()}
+                        className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#1B4332] px-6 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#143326] cursor-pointer"
+                      >
+                        <Sparkles className="h-4 w-4 text-[#B7E4C7]" />
+                        <span>
+                          {t.pdfImport.startExtractionButton} ({selectedPhotos.length})
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
-          )}
-        </section>
+            ) : (
+              <div className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="paste-recipes-textarea"
+                    className="block text-sm font-semibold text-[#1F2933]"
+                  >
+                    {t.pdfImport.pasteLabel}
+                  </label>
+                  <textarea
+                    id="paste-recipes-textarea"
+                    rows={10}
+                    value={pastedText}
+                    onChange={(e) => setPastedText(e.target.value)}
+                    placeholder={t.pdfImport.pastePlaceholder}
+                    className="mt-2 w-full rounded-2xl border border-[#D6DFD8] bg-white p-4 font-mono text-sm leading-relaxed text-[#1F2933] placeholder:font-sans placeholder:text-[#9AA5B1] focus:border-[#2D6A4F] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/20"
+                  />
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={!pastedText.trim()}
+                    onClick={handleAnalyzePastedText}
+                    className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#1B4332] px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#143326] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                  >
+                    <FileText className="h-4 w-4" />
+                    <span>{t.pdfImport.analyzeTextButton}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
       )}
 
       {/* ==================== STAGE 2: REVIEW & MATCH STAGING QUEUE ==================== */}
@@ -1082,7 +1608,9 @@ export function BulkPdfImporter({
                                     <button
                                       type="button"
                                       onClick={() => {
-                                        setQuickAddSeed(pickerQuery.trim() || ing.extractedName);
+                                        setQuickAddSeed(
+                                          pickerQuery.trim() || ing.extractedName
+                                        );
                                         setQuickAddContext({
                                           draftId: draft.localId,
                                           ingId: ing.localId,
@@ -1179,7 +1707,7 @@ export function BulkPdfImporter({
                           {t.pdfImport.methodNotesLabel}
                         </label>
                         <textarea
-                          rows={2}
+                          rows={3}
                           value={draft.description}
                           onChange={(e) =>
                             updateDraft(draft.localId, (d) => ({

@@ -240,7 +240,8 @@ interface RawPageData {
 export async function extractTextFromPdfFile(
   file: File,
   onProgress?: (currentPage: number, totalPages: number) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  selectedPages?: number[]
 ): Promise<PdfExtractionResult> {
   const [pdfjsLib, workerModule] = await Promise.all([
     import('pdfjs-dist'),
@@ -261,16 +262,23 @@ export async function extractTextFromPdfFile(
   const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
   const pdf = await loadingTask.promise;
 
-  const pageCount = pdf.numPages;
+  const totalPdfPages = pdf.numPages;
+  const pagesToRead =
+    selectedPages && selectedPages.length > 0
+      ? selectedPages.filter((p) => p >= 1 && p <= totalPdfPages)
+      : Array.from({ length: totalPdfPages }, (_, idx) => idx + 1);
+
+  const pageCount = pagesToRead.length;
   const rawPages: RawPageData[] = [];
 
-  // Pass 1: Collect positioned text items with font sizes across all pages
-  for (let pageNum = 1; pageNum <= pageCount; pageNum++) {
+  // Pass 1: Collect positioned text items with font sizes across selected pages
+  for (let idx = 0; idx < pagesToRead.length; idx++) {
     if (signal?.aborted) {
       await loadingTask.destroy();
       throw new DOMException('PDF extraction aborted', 'AbortError');
     }
-    onProgress?.(pageNum, pageCount);
+    const pageNum = pagesToRead[idx];
+    onProgress?.(idx + 1, pageCount);
     const page = await pdf.getPage(pageNum);
     const viewport = page.getViewport({ scale: 1 });
     const textContent = await page.getTextContent();

@@ -404,7 +404,30 @@ export interface TranslationDictionary {
     subtitle: string;
     privacyBadge: string;
     tabUploadPdf: string;
+    tabUploadPhotos: string;
     tabPasteText: string;
+    engineLocalTitle: string;
+    engineLocalDesc: string;
+    engineAiTitle: string;
+    engineAiDesc: string;
+    pageCountBadge: string;
+    pageRangeLabel: string;
+    pageRangePlaceholder: string;
+    pageRangeHelper: string;
+    pageRangeInvalid: string;
+    selectedPagesSummary: string;
+    startExtractionButton: string;
+    changeFileButton: string;
+    photosDropzoneTitle: string;
+    photosDropzoneSubtitle: string;
+    selectPhotosButton: string;
+    renderingProgress: string;
+    aiExtractingProgress: string;
+    switchToAiButton: string;
+    switchToLocalButton: string;
+    aiNotConfiguredError: string;
+    aiFunctionMissingError: string;
+    aiRateLimitedError: string;
     dropzoneTitle: string;
     dropzoneSubtitle: string;
     selectFileButton: string;
@@ -904,7 +927,36 @@ export const translations: Record<Language, TranslationDictionary> = {
         'Sube tu recetario en PDF o pega texto para detectar recetas en bloque, emparejarlas con la TCA Venezuela y revisar los gramos antes de guardar.',
       privacyBadge: '100% privado · Procesado en tu navegador',
       tabUploadPdf: 'Subir archivo PDF',
+      tabUploadPhotos: 'Subir fotos / capturas',
       tabPasteText: 'Pegar texto',
+      engineLocalTitle: 'Modo Local (Gratis)',
+      engineLocalDesc: 'Instantáneo y 100% en tu navegador. Ideal para PDFs de texto limpio.',
+      engineAiTitle: 'Modo IA · Gemini Flash',
+      engineAiDesc:
+        'Todo terreno: lee cualquier diseño de PDF, escaneados y fotos de recetas.',
+      pageCountBadge: 'páginas detectadas',
+      pageRangeLabel: 'Rango de páginas (opcional)',
+      pageRangePlaceholder: 'Ej. 6-15 o 6, 49 (vacío = todas)',
+      pageRangeHelper:
+        'Sáltate portadas e índices eligiendo solo las páginas con recetas.',
+      pageRangeInvalid: 'Rango inválido. Usa números separados por comas o guiones (ej. 6-15, 49).',
+      selectedPagesSummary: 'páginas seleccionadas',
+      startExtractionButton: 'Extraer recetas',
+      changeFileButton: 'Cambiar archivo',
+      photosDropzoneTitle: 'Arrastra fotos o capturas de recetas aquí',
+      photosDropzoneSubtitle:
+        'Soporta JPG, PNG o WebP (fotos de cuadernos, libros o capturas de pantalla).',
+      selectPhotosButton: 'Elegir fotos',
+      renderingProgress: 'Preparando imágenes · página',
+      aiExtractingProgress: 'Analizando con Gemini Flash · página',
+      switchToAiButton: 'Intentar con Modo IA',
+      switchToLocalButton: 'Usar Modo Local gratis',
+      aiNotConfiguredError:
+        'Falta configurar el secreto GEMINI_API_KEY en tu proyecto de Supabase. Ejecuta "supabase secrets set GEMINI_API_KEY=..." para activar el Modo IA, o usa el Modo Local gratis.',
+      aiFunctionMissingError:
+        'La Edge Function "extract-recipes" aún no está desplegada en Supabase. Despliégala con "supabase functions deploy extract-recipes" para activar el Modo IA, o usa el Modo Local gratis.',
+      aiRateLimitedError:
+        'Se alcanzó el límite por minuto del cupo gratuito de Google AI Studio. Espera 1 minuto o selecciona un rango más pequeño de páginas (ej. 6-12).',
       dropzoneTitle: 'Arrastra tu recetario PDF aquí o haz clic para elegir',
       dropzoneSubtitle: 'Funciona con PDFs de texto seleccionable (recetarios, guías, apuntes).',
       selectFileButton: 'Elegir PDF',
@@ -1431,7 +1483,36 @@ export const translations: Record<Language, TranslationDictionary> = {
         'Upload your recipe book PDF or paste text to detect multiple recipes, match ingredients against Venezuela TCA, and verify gram weights before saving.',
       privacyBadge: '100% private · Processed locally in your browser',
       tabUploadPdf: 'Upload PDF file',
+      tabUploadPhotos: 'Upload photos / screenshots',
       tabPasteText: 'Paste text',
+      engineLocalTitle: 'Local Mode (Free)',
+      engineLocalDesc: 'Instant and 100% in your browser. Best for clean text PDFs.',
+      engineAiTitle: 'AI Mode · Gemini Flash',
+      engineAiDesc:
+        'All-terrain: reads any PDF layout, scanned PDFs, and recipe photos.',
+      pageCountBadge: 'pages detected',
+      pageRangeLabel: 'Page range (optional)',
+      pageRangePlaceholder: 'e.g. 6-15 or 6, 49 (blank = all)',
+      pageRangeHelper:
+        'Skip covers and indexes by selecting only the recipe pages you want.',
+      pageRangeInvalid: 'Invalid range. Use comma-separated pages or ranges (e.g. 6-15, 49).',
+      selectedPagesSummary: 'pages selected',
+      startExtractionButton: 'Extract recipes',
+      changeFileButton: 'Change file',
+      photosDropzoneTitle: 'Drop recipe photos or screenshots here',
+      photosDropzoneSubtitle:
+        'Supports JPG, PNG, or WebP (handwritten notebooks, books, or screenshots).',
+      selectPhotosButton: 'Choose photos',
+      renderingProgress: 'Preparing page images · page',
+      aiExtractingProgress: 'Analyzing with Gemini Flash · page',
+      switchToAiButton: 'Try AI Mode',
+      switchToLocalButton: 'Use free Local Mode',
+      aiNotConfiguredError:
+        'GEMINI_API_KEY secret is not configured in Supabase yet. Run "supabase secrets set GEMINI_API_KEY=..." to enable AI Mode, or switch to free Local Mode.',
+      aiFunctionMissingError:
+        'The "extract-recipes" Edge Function is not deployed in Supabase yet. Run "supabase functions deploy extract-recipes" to enable AI Mode, or switch to free Local Mode.',
+      aiRateLimitedError:
+        'Google AI Studio free-tier rate limit reached. Wait 1 minute or try a smaller page range (e.g. 6-12).',
       dropzoneTitle: 'Drop your recipe PDF here or click to browse',
       dropzoneSubtitle: 'Works with text-based PDFs (culinary school guides, recipe books, notes).',
       selectFileButton: 'Choose PDF',

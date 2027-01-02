@@ -4,6 +4,7 @@ import {
   Clock,
   Copy,
   Edit3,
+  FileUp,
   FlaskConical,
   GitBranch,
   Layers,
@@ -39,6 +40,7 @@ interface RecipesDashboardProps {
   /** 'all' for Saved Recipes Vault ("Mis Recetas"); 'lab' for Kitchen Lab ("Laboratorio") */
   viewMode?: 'all' | 'lab';
   onCreateNew: () => void;
+  onOpenPdfImport?: () => void;
   onOpenRecipeDetail: (recipe: Recipe) => void;
   onEditRecipe: (recipe: Recipe) => void;
   onDuplicateRecipe: (recipe: Recipe) => Promise<void>;
@@ -58,6 +60,7 @@ export function RecipesDashboard({
   loading,
   viewMode = 'all',
   onCreateNew,
+  onOpenPdfImport,
   onOpenRecipeDetail,
   onEditRecipe,
   onDuplicateRecipe,
@@ -189,14 +192,27 @@ export function RecipesDashboard({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onCreateNew}
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#1B4332] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#143326] cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          <span>{isLabView ? t.organization.newLabRecipe : t.recipes.newRecipe}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {onOpenPdfImport && (
+            <button
+              type="button"
+              onClick={onOpenPdfImport}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[#D6DFD8] bg-white px-4 py-2.5 text-sm font-semibold text-[#1F2933] shadow-2xs transition-colors hover:border-[#2D6A4F] hover:bg-[#E7F0EA]/60 hover:text-[#1B4332] cursor-pointer"
+            >
+              <FileUp className="h-4 w-4 text-[#2D6A4F]" />
+              <span>{t.pdfImport.triggerButton}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onCreateNew}
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#1B4332] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#143326] cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>{isLabView ? t.organization.newLabRecipe : t.recipes.newRecipe}</span>
+          </button>
+        </div>
       </div>
 
       {/* Search + Status Pills + Category Filter */}

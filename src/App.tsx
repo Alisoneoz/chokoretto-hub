@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { AlertCircle, CheckCircle2, ChefHat } from 'lucide-react';
 import { AppLayout, type ActiveModule, type TopBarBreadcrumb } from './components/AppLayout';
+import { BulkPdfImporter } from './components/BulkPdfImporter';
 import { IngredientPantry } from './components/IngredientPantry';
 import { LoginScreen } from './components/LoginScreen';
 import { RecipeDetailView } from './components/RecipeDetailView';
@@ -29,7 +30,7 @@ import type {
   UnifiedIngredient,
 } from './types/database';
 
-type RecipesSubView = 'vault' | 'detail' | 'editor';
+type RecipesSubView = 'vault' | 'detail' | 'editor' | 'import';
 
 function AuthenticatedWorkspace({ session }: { session: Session }) {
   const { syncFromProfile, t } = useLanguage();
@@ -322,7 +323,15 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
     activeModule === 'lab' ? t.nav.kitchenLab : t.nav.myRecipes;
 
   const topBarBreadcrumb: TopBarBreadcrumb | null =
-    isRecipeCollectionModule && recipesSubView === 'editor'
+    isRecipeCollectionModule && recipesSubView === 'import'
+      ? {
+          parentLabel: parentSectionLabel,
+          currentLabel: t.pdfImport.triggerButton,
+          onBack: () => {
+            setRecipesSubView('vault');
+          },
+        }
+      : isRecipeCollectionModule && recipesSubView === 'editor'
       ? {
           parentLabel: parentSectionLabel,
           currentLabel:
@@ -392,7 +401,30 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
         </div>
       )}
 
-      {isRecipeCollectionModule && recipesSubView === 'editor' ? (
+      {isRecipeCollectionModule && recipesSubView === 'import' ? (
+        <BulkPdfImporter
+          userId={userId}
+          allIngredients={allIngredients}
+          defaultStatus="to_try"
+          onBack={() => setRecipesSubView('vault')}
+          onImported={(importedList) => {
+            for (const entry of importedList) {
+              upsertLocalRecipe(entry.recipe, entry.ingredientCount);
+            }
+          }}
+          onGoToLab={() => {
+            setActiveModule('lab');
+            setRecipesSubView('vault');
+            setSelectedRecipe(null);
+          }}
+          onGoToRecipes={() => {
+            setActiveModule('recipes');
+            setRecipesSubView('vault');
+            setSelectedRecipe(null);
+          }}
+          onCustomIngredientCreated={(saved) => handleCustomIngredientSaved(saved)}
+        />
+      ) : isRecipeCollectionModule && recipesSubView === 'editor' ? (
         <RecipeEditor
           key={selectedRecipe?.id ?? variationSeed?.sourceRecipe.id ?? `new-${defaultEditorStatus}`}
           userId={userId}
@@ -461,6 +493,12 @@ function AuthenticatedWorkspace({ session }: { session: Session }) {
             setVariationSeed(null);
             setDefaultEditorStatus(activeModule === 'lab' ? 'testing' : 'approved');
             setRecipesSubView('editor');
+          }}
+          onOpenPdfImport={() => {
+            setWorkspaceNotice(null);
+            setSelectedRecipe(null);
+            setVariationSeed(null);
+            setRecipesSubView('import');
           }}
           onOpenRecipeDetail={(recipe) => {
             setWorkspaceNotice(null);

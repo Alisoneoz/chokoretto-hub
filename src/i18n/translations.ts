@@ -398,6 +398,57 @@ export interface TranslationDictionary {
     categories: Record<RecipeCategory, string>;
     statuses: Record<RecipeStatus, string>;
   };
+  pdfImport: {
+    triggerButton: string;
+    title: string;
+    subtitle: string;
+    privacyBadge: string;
+    tabUploadPdf: string;
+    tabPasteText: string;
+    dropzoneTitle: string;
+    dropzoneSubtitle: string;
+    selectFileButton: string;
+    extractingProgress: string;
+    cancelExtractionButton: string;
+    cancelImportButton: string;
+    cancelledNotice: string;
+    scannedWarningTitle: string;
+    scannedWarningBody: string;
+    switchToPasteButton: string;
+    pasteLabel: string;
+    pastePlaceholder: string;
+    analyzeTextButton: string;
+    noRecipesDetected: string;
+    batchSettingsTitle: string;
+    defaultStatusLabel: string;
+    originTagLabel: string;
+    originTagPlaceholder: string;
+    detectedSummary: string;
+    selectedSummary: string;
+    selectAll: string;
+    deselectAll: string;
+    pageBadge: string;
+    matchedCount: string;
+    needsReviewCount: string;
+    readyBadge: string;
+    originalLineLabel: string;
+    confirmGramsTag: string;
+    unmatchedPlaceholder: string;
+    changeIngredient: string;
+    searchCatalogPlaceholder: string;
+    removeLine: string;
+    addExtraIngredient: string;
+    methodNotesLabel: string;
+    unmatchedSkipNote: string;
+    uploadAnotherButton: string;
+    importSelectedButton: string;
+    importingProgress: string;
+    doneTitle: string;
+    doneSubtitle: string;
+    goToLabButton: string;
+    goToRecipesButton: string;
+    importMoreButton: string;
+  };
   nutrients: Record<NutrientKey, string>;
   nutrientsShort: Record<NutrientKey, string>;
 }
@@ -845,6 +896,63 @@ export const translations: Record<Language, TranslationDictionary> = {
         testing: 'En pruebas',
         to_try: 'Por probar',
       },
+    },
+    pdfImport: {
+      triggerButton: 'Importar PDF',
+      title: 'Importar recetas desde PDF',
+      subtitle:
+        'Sube tu recetario en PDF o pega texto para detectar recetas en bloque, emparejarlas con la TCA Venezuela y revisar los gramos antes de guardar.',
+      privacyBadge: '100% privado · Procesado en tu navegador',
+      tabUploadPdf: 'Subir archivo PDF',
+      tabPasteText: 'Pegar texto',
+      dropzoneTitle: 'Arrastra tu recetario PDF aquí o haz clic para elegir',
+      dropzoneSubtitle: 'Funciona con PDFs de texto seleccionable (recetarios, guías, apuntes).',
+      selectFileButton: 'Elegir PDF',
+      extractingProgress: 'Extrayendo texto · página',
+      cancelExtractionButton: 'Cancelar lectura',
+      cancelImportButton: 'Cancelar subida',
+      cancelledNotice: 'Subida cancelada.',
+      scannedWarningTitle: 'Este PDF parece ser una imagen escaneada',
+      scannedWarningBody:
+        'No se detectó texto seleccionable suficiente. Puedes copiar el texto manualmente desde otra app y usar la pestaña "Pegar texto".',
+      switchToPasteButton: 'Ir a Pegar texto',
+      pasteLabel: 'Pega una o varias recetas',
+      pastePlaceholder:
+        'Ejemplo:\nTorta Tres Cuartos\nIngredientes\n250 g harina de trigo\n250 g azúcar blanca\n250 g mantequilla\n4 huevos\nPreparación\nHornear a 170 °C por 45 minutos.',
+      analyzeTextButton: 'Detectar recetas',
+      noRecipesDetected:
+        'No pudimos detectar listas de ingredientes con cantidades. Verifica que cada receta tenga su título y líneas como "250 g harina" o "4 huevos".',
+      batchSettingsTitle: 'Configuración del lote',
+      defaultStatusLabel: 'Estado inicial',
+      originTagLabel: 'Etiqueta de origen / versión (opcional)',
+      originTagPlaceholder: 'Ej. Diplomado de Pastelería',
+      detectedSummary: 'detectadas',
+      selectedSummary: 'seleccionadas',
+      selectAll: 'Seleccionar todas',
+      deselectAll: 'Deseleccionar',
+      pageBadge: 'Pág.',
+      matchedCount: 'mapeados',
+      needsReviewCount: 'por revisar',
+      readyBadge: 'Lista',
+      originalLineLabel: 'Línea del PDF',
+      confirmGramsTag: 'Confirmar g',
+      unmatchedPlaceholder: 'Sin emparejar · elegir del catálogo',
+      changeIngredient: 'Cambiar',
+      searchCatalogPlaceholder: 'Buscar en TCA o Despensa...',
+      removeLine: 'Quitar línea',
+      addExtraIngredient: 'Agregar otro ingrediente',
+      methodNotesLabel: 'Descripción / preparación detectada',
+      unmatchedSkipNote:
+        'Solo se guardarán las líneas emparejadas con cantidad mayor a 0 g. La nutrición siempre se calcula con el motor exacto TCA.',
+      uploadAnotherButton: 'Cargar otro PDF',
+      importSelectedButton: 'Importar recetas seleccionadas',
+      importingProgress: 'Importando receta',
+      doneTitle: '¡Importación completada!',
+      doneSubtitle:
+        'Tus recetas ya están guardadas en Supabase con su cálculo nutricional exacto listo para revisar o escalar.',
+      goToLabButton: 'Ir al Laboratorio',
+      goToRecipesButton: 'Ir a Mis Recetas',
+      importMoreButton: 'Importar otro PDF',
     },
     nutrients: {
       calorias_kcal: 'Energía (Calorías)',
@@ -1315,6 +1423,63 @@ export const translations: Record<Language, TranslationDictionary> = {
         testing: 'Testing',
         to_try: 'To Try',
       },
+    },
+    pdfImport: {
+      triggerButton: 'Import PDF',
+      title: 'Bulk import recipes from PDF',
+      subtitle:
+        'Upload your recipe book PDF or paste text to detect multiple recipes, match ingredients against Venezuela TCA, and verify gram weights before saving.',
+      privacyBadge: '100% private · Processed locally in your browser',
+      tabUploadPdf: 'Upload PDF file',
+      tabPasteText: 'Paste text',
+      dropzoneTitle: 'Drop your recipe PDF here or click to browse',
+      dropzoneSubtitle: 'Works with text-based PDFs (culinary school guides, recipe books, notes).',
+      selectFileButton: 'Choose PDF',
+      extractingProgress: 'Extracting text · page',
+      cancelExtractionButton: 'Cancel reading',
+      cancelImportButton: 'Cancel upload',
+      cancelledNotice: 'Upload cancelled.',
+      scannedWarningTitle: 'This PDF appears to be scanned images',
+      scannedWarningBody:
+        'Not enough selectable text was detected. You can copy text from another app and use the "Paste text" tab instead.',
+      switchToPasteButton: 'Switch to Paste text',
+      pasteLabel: 'Paste one or more recipes',
+      pastePlaceholder:
+        'Example:\nPound Cake\nIngredients\n250 g wheat flour\n250 g white sugar\n250 g butter\n4 eggs\nMethod\nBake at 170 °C for 45 minutes.',
+      analyzeTextButton: 'Detect recipes',
+      noRecipesDetected:
+        'No ingredient lists with quantities were detected. Make sure each recipe has a title and lines like "250 g flour" or "4 eggs".',
+      batchSettingsTitle: 'Batch defaults',
+      defaultStatusLabel: 'Initial status',
+      originTagLabel: 'Origin / version tag (optional)',
+      originTagPlaceholder: 'e.g. Pastry Diploma Book',
+      detectedSummary: 'detected',
+      selectedSummary: 'selected',
+      selectAll: 'Select all',
+      deselectAll: 'Deselect all',
+      pageBadge: 'Page',
+      matchedCount: 'matched',
+      needsReviewCount: 'to review',
+      readyBadge: 'Ready',
+      originalLineLabel: 'PDF line',
+      confirmGramsTag: 'Confirm g',
+      unmatchedPlaceholder: 'Unmatched · choose from catalog',
+      changeIngredient: 'Change',
+      searchCatalogPlaceholder: 'Search TCA or Pantry...',
+      removeLine: 'Remove line',
+      addExtraIngredient: 'Add another ingredient',
+      methodNotesLabel: 'Detected description / preparation notes',
+      unmatchedSkipNote:
+        'Only matched ingredient lines with grams > 0 will be saved. Nutrition is always calculated deterministically from TCA/Pantry.',
+      uploadAnotherButton: 'Upload another PDF',
+      importSelectedButton: 'Import selected recipes',
+      importingProgress: 'Importing recipe',
+      doneTitle: 'Import complete!',
+      doneSubtitle:
+        'Your recipes are saved in Supabase with exact nutrition calculations ready to review or scale.',
+      goToLabButton: 'Open Kitchen Lab',
+      goToRecipesButton: 'Open My Recipes',
+      importMoreButton: 'Import another PDF',
     },
     nutrients: {
       calorias_kcal: 'Energy (Calories)',
